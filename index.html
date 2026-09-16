@@ -608,51 +608,60 @@
     return total;
   }
 
-  function renderCanvas() {
-    const cssWidth = canvas.parentElement.clientWidth;
+  function renderDotMaskCanvas(targetCanvas, targetCtx, mask) {
+    const cssWidth = targetCanvas.clientWidth || targetCanvas.parentElement.clientWidth;
+    if (!(cssWidth > 0)) return;
     const g = canvasGeometry(cssWidth);
-    // One canvas character row is exactly one X preview line-height after uniform scaling.
+    // Use exactly the same geometry as the drawing canvas so previews preserve
+    // Braille cell spacing, row leading, dot radius, and overall aspect ratio.
     const cssHeight = charRows * g.cellHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    canvas.style.height = `${cssHeight}px`;
-    canvas.width = Math.round(cssWidth * dpr);
-    canvas.height = Math.round(cssHeight * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssWidth, cssHeight);
+    targetCanvas.style.height = `${cssHeight}px`;
+    targetCanvas.width = Math.round(cssWidth * dpr);
+    targetCanvas.height = Math.round(cssHeight * dpr);
+    targetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    targetCtx.clearRect(0, 0, cssWidth, cssHeight);
 
     const dotStepY = g.inkCellHeight / 4;
     const intraDotX = Math.max(1, (g.dotXRatios[1] - g.dotXRatios[0]) * g.cellWidth);
     const r = Math.max(1.0, Math.min(intraDotX, dotStepY) * 0.23);
     const dark = matchMedia('(prefers-color-scheme:dark)').matches;
 
-    function dotCenterX(dotX) {
+    const dotCenterX = dotX => {
       const charX = Math.floor(dotX / 2);
       const within = dotX % 2;
       return charX * g.cellWidth + g.dotXRatios[within] * g.cellWidth;
-    }
-
-    function dotCenterY(dotY) {
+    };
+    const dotCenterY = dotY => {
       const cy = Math.floor(dotY / 4);
       const within = dotY % 4;
       return cy * g.cellHeight + g.leading + (within + .5) * dotStepY;
-    }
+    };
 
-    ctx.fillStyle = dark ? '#2f3336' : '#cfd9de';
+    targetCtx.fillStyle = dark ? '#2f3336' : '#cfd9de';
     for (let y = 0; y < dotRows(); y++) {
       for (let x = 0; x < dotCols(); x++) {
         const px = dotCenterX(x), py = dotCenterY(y);
-        ctx.beginPath(); ctx.arc(px, py, Math.max(.72, r * .46), 0, Math.PI * 2); ctx.fill();
+        targetCtx.beginPath();
+        targetCtx.arc(px, py, Math.max(.72, r * .46), 0, Math.PI * 2);
+        targetCtx.fill();
       }
     }
 
-    ctx.fillStyle = dark ? '#e7e9ea' : '#0f1419';
+    targetCtx.fillStyle = dark ? '#e7e9ea' : '#0f1419';
     for (let y = 0; y < dotRows(); y++) {
       for (let x = 0; x < dotCols(); x++) {
-        if (!dots[idx(x, y)]) continue;
+        if (!mask[idx(x, y)]) continue;
         const px = dotCenterX(x), py = dotCenterY(y);
-        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+        targetCtx.beginPath();
+        targetCtx.arc(px, py, r, 0, Math.PI * 2);
+        targetCtx.fill();
       }
     }
+  }
+
+  function renderCanvas() {
+    renderDotMaskCanvas(canvas, ctx, dots);
   }
 
   function renderText() {
@@ -739,6 +748,29 @@
     return weights.includes(requested) ? requested : (weights.includes(400) ? 400 : weights[0]);
   }
 
+  function compactMaskToTopLeft(mask) {
+    let minX = dotCols(), minY = dotRows();
+    let found = false;
+    for (let y = 0; y < dotRows(); y++) {
+      for (let x = 0; x < dotCols(); x++) {
+        if (!mask[idx(x, y)]) continue;
+        found = true;
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+      }
+    }
+    if (!found || (minX === 0 && minY === 0)) return mask;
+
+    const compact = new Uint8Array(mask.length);
+    for (let y = minY; y < dotRows(); y++) {
+      for (let x = minX; x < dotCols(); x++) {
+        if (!mask[idx(x, y)]) continue;
+        compact[idx(x - minX, y - minY)] = 1;
+      }
+    }
+    return compact;
+  }
+
   async function generateTextDotMask(text, fontFamily, fontSize, fontWeight) {
     const value = String(text || '');
     if (!value) return new Uint8Array(dotCols() * dotRows());
@@ -802,7 +834,7 @@
         if (hit) mask[idx(x, y)] = 1;
       }
     }
-    return mask;
+    return compactMaskToTopLeft(mask);
   }
 
   async function rasterizeTextIntoDots(text, fontFamily, fontSize, fontWeight) {
@@ -951,7 +983,10 @@
     textBtn.classList.toggle('active', open);
     if (open) {
       closeBrushMenus();
-      requestAnimationFrame(() => textValue.focus({preventScroll:true}));
+      requestAnimationFrame(() => {
+        textValue.focus({preventScroll:true});
+        void renderTextDotPreview();
+      });
     }
   }
 
@@ -1009,34 +1044,7 @@
     const weight = normalizeTextWeight(textFont.value, textWeight.value);
     const mask = await generateTextDotMask(textValue.value, textFont.value, size, weight);
     if (version !== textPreviewVersion) return;
-
-    const cellWidth = 10;
-    const dotStepY = 5;
-    const dotXRatios = measureBrailleDotXRatios();
-    const width = charCols * cellWidth;
-    const height = dotRows() * dotStepY;
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    textDotPreview.width = Math.round(width * dpr);
-    textDotPreview.height = Math.round(height * dpr);
-    textDotPreview.style.aspectRatio = `${width} / ${height}`;
-    textDotPreviewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    textDotPreviewCtx.clearRect(0, 0, width, height);
-    const dark = matchMedia('(prefers-color-scheme:dark)').matches;
-    textDotPreviewCtx.fillStyle = dark ? '#e7e9ea' : '#0f1419';
-    const intraDotX = Math.max(1, (dotXRatios[1] - dotXRatios[0]) * cellWidth);
-    const r = Math.max(1.05, Math.min(intraDotX, dotStepY) * .24);
-    for (let y = 0; y < dotRows(); y++) {
-      for (let x = 0; x < dotCols(); x++) {
-        if (!mask[idx(x, y)]) continue;
-        const charX = Math.floor(x / 2);
-        const within = x % 2;
-        const px = charX * cellWidth + dotXRatios[within] * cellWidth;
-        const py = (y + .5) * dotStepY;
-        textDotPreviewCtx.beginPath();
-        textDotPreviewCtx.arc(px, py, r, 0, Math.PI * 2);
-        textDotPreviewCtx.fill();
-      }
-    }
+    renderDotMaskCanvas(textDotPreview, textDotPreviewCtx, mask);
   }
 
   function refreshTextControls() {
@@ -1156,8 +1164,8 @@
 
   limitMode.addEventListener('change', () => { renderText(); saveStateSoon(); });
 
-  window.addEventListener('resize', () => { renderCanvas(); updatePreviewScale(); }, {passive:true});
-  matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', renderCanvas);
+  window.addEventListener('resize', () => { renderCanvas(); void renderTextDotPreview(); updatePreviewScale(); }, {passive:true});
+  matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', () => { renderCanvas(); void renderTextDotPreview(); });
 
   // Stop accidental long-press selection and double-tap zoom inside the app while preserving normal scrolling outside the canvas.
   document.addEventListener('selectstart', e => {

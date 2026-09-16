@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <title>X AA Draw</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hachi+Maru+Pop&family=Mochiy+Pop+P+One&family=Noto+Sans+JP:wght@100..900&family=Noto+Serif+JP:wght@200..900&display=swap" rel="stylesheet">
   <script src="analytics-config.js"></script>
   <script defer src="analytics.js"></script>
   <style>
@@ -18,9 +21,9 @@
     html, body { margin:0; min-height:100%; background:var(--bg); color:var(--fg); touch-action:manipulation; }
     body { overscroll-behavior:none; -webkit-text-size-adjust:100%; }
     body, .app, button, select, canvas, .tweet { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
-    #tweetText, input.direct-input { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
+    #tweetText, input.direct-input, textarea.direct-input { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
     #tweetText { cursor:text; }
-    button, select, input { font-family:inherit; font-size:16px; }
+    button, select, input, textarea { font-family:inherit; font-size:16px; }
     button, select { touch-action:manipulation; }
 
     .app { width:min(100%,640px); margin:0 auto; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
@@ -61,13 +64,20 @@
     .brush-menu button { width:38px; min-width:38px; min-height:34px; padding:0; border-radius:9px; font-size:14px; font-variant-numeric:tabular-nums; }
     .brush-menu button.selected { border-color:var(--blue); color:var(--blue); background:color-mix(in srgb,var(--blue) 8%,var(--bg)); font-weight:700; }
     .tool-row.secondary button { width:100%; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
-    .text-panel { display:none; grid-template-columns:minmax(0,1fr) minmax(82px,.55fr); gap:8px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
+    .text-panel { display:none; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
     .text-panel.open { display:grid; }
-    .text-panel .text-value { grid-column:1 / -1; }
-    .text-field { min-width:0; display:flex; flex-direction:column; gap:4px; }
+    .text-panel .text-value, .text-panel .font-field, .text-live-preview, .text-panel-actions { grid-column:1 / -1; }
+    .text-field { min-width:0; display:flex; flex-direction:column; gap:5px; }
     .text-field > span { color:var(--muted); font-size:11px; font-weight:600; }
     .text-input { width:100%; min-width:0; height:38px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:var(--bg); color:var(--fg); font-size:16px; }
-    .text-panel-actions { grid-column:1 / -1; display:flex; justify-content:flex-end; }
+    textarea.text-input { height:auto; min-height:78px; padding:9px 10px; line-height:1.35; resize:vertical; }
+    .font-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .font-option { min-width:0; min-height:58px; border-radius:10px; padding:7px 9px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; overflow:hidden; }
+    .font-option.selected { border-color:var(--blue); color:var(--blue); background:color-mix(in srgb,var(--blue) 8%,var(--bg)); }
+    .font-option-name { font-family:var(--ui-font,inherit); font-size:11px; color:var(--muted); line-height:1.2; }
+    .font-option-sample { width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; line-height:1.3; }
+    .text-live-preview { min-height:64px; padding:9px 10px; border:1px dashed var(--line); border-radius:9px; background:var(--bg); white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.25; }
+    .text-panel-actions { display:flex; justify-content:flex-end; }
     .text-panel-actions button { min-width:96px; border-radius:9px; }
     .meta { font-size:13px; color:var(--muted); margin-bottom:8px; }
 
@@ -160,10 +170,20 @@
           <button id="textBtn" type="button" aria-expanded="false" aria-controls="textPanel"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14M8 19h8"/></svg><span>Text</span></button>
         </div>
         <div id="textPanel" class="text-panel" aria-hidden="true">
-          <label class="text-field text-value"><span>Text</span><input id="textValue" class="text-input direct-input" type="text" autocomplete="off" placeholder="Text to add"></label>
-          <label class="text-field"><span>Font</span><input id="textFont" class="text-input direct-input" type="text" list="textFontList" value="Arial" autocomplete="off"></label>
-          <datalist id="textFontList"><option value="Arial"><option value="Helvetica"><option value="Verdana"><option value="Georgia"><option value="Times New Roman"><option value="Courier New"><option value="Hiragino Sans"><option value="Yu Gothic"><option value="Noto Sans JP"><option value="monospace"><option value="sans-serif"><option value="serif"></datalist>
+          <label class="text-field text-value"><span>Text</span><textarea id="textValue" class="text-input direct-input" rows="3" autocomplete="off" placeholder="Text to add"></textarea></label>
+          <div class="text-field font-field">
+            <span>Font</span>
+            <input id="textFont" type="hidden" value="Noto Sans JP">
+            <div id="textFontOptions" class="font-options" role="radiogroup" aria-label="フォント選択">
+              <button class="font-option selected" type="button" data-font="Noto Sans JP" role="radio" aria-checked="true" style="font-family:'Noto Sans JP',sans-serif"><span class="font-option-name">Noto Sans</span><span class="font-option-sample">Aa あいう</span></button>
+              <button class="font-option" type="button" data-font="Hachi Maru Pop" role="radio" aria-checked="false" style="font-family:'Hachi Maru Pop',sans-serif"><span class="font-option-name">Hachi Maru Pop</span><span class="font-option-sample">Aa あいう</span></button>
+              <button class="font-option" type="button" data-font="Mochiy Pop P One" role="radio" aria-checked="false" style="font-family:'Mochiy Pop P One',sans-serif"><span class="font-option-name">Mochiy Pop P One</span><span class="font-option-sample">Aa あいう</span></button>
+              <button class="font-option" type="button" data-font="Noto Serif JP" role="radio" aria-checked="false" style="font-family:'Noto Serif JP',serif"><span class="font-option-name">Noto Serif Japanese</span><span class="font-option-sample">Aa あいう</span></button>
+            </div>
+          </div>
           <label class="text-field"><span>Size</span><input id="textSize" class="text-input direct-input" type="number" min="4" max="64" step="1" value="14" inputmode="numeric"></label>
+          <label class="text-field"><span>Weight</span><select id="textWeight" class="text-input direct-input"><option value="100">100</option><option value="200">200</option><option value="300">300</option><option value="400" selected>400</option><option value="500">500</option><option value="600">600</option><option value="700">700</option><option value="800">800</option><option value="900">900</option></select></label>
+          <div id="textLivePreview" class="text-live-preview" aria-label="テキストプレビュー">Aa あいう</div>
           <div class="text-panel-actions"><button id="textInsertBtn" class="primary" type="button">Add text</button></div>
         </div>
         <div class="tool-row secondary">
@@ -241,7 +261,10 @@
   const textPanel = document.getElementById('textPanel');
   const textValue = document.getElementById('textValue');
   const textFont = document.getElementById('textFont');
+  const textFontOptions = document.getElementById('textFontOptions');
   const textSize = document.getElementById('textSize');
+  const textWeight = document.getElementById('textWeight');
+  const textLivePreview = document.getElementById('textLivePreview');
   const textInsertBtn = document.getElementById('textInsertBtn');
   const drawSizeValue = document.getElementById('drawSizeValue');
   const eraseSizeValue = document.getElementById('eraseSizeValue');
@@ -454,6 +477,7 @@
         eraseSize,
         textFont: textFont.value,
         textSize: Number(textSize.value),
+        textWeight: Number(textWeight.value),
         active
       }));
     } catch {}
@@ -469,8 +493,11 @@
       const rows = Math.max(1, Math.min(40, Number(s.rows) || 6));
       drawSize = Math.max(1, Math.min(6, Number(s.drawSize) || 1));
       eraseSize = Math.max(1, Math.min(6, Number(s.eraseSize) || 1));
-      if (typeof s.textFont === 'string' && s.textFont.trim()) textFont.value = s.textFont.trim().slice(0, 120);
+      const allowedFonts = new Set(['Noto Sans JP', 'Hachi Maru Pop', 'Mochiy Pop P One', 'Noto Serif JP']);
+      textFont.value = allowedFonts.has(s.textFont) ? s.textFont : 'Noto Sans JP';
       textSize.value = String(Math.max(4, Math.min(64, Number(s.textSize) || 14)));
+      const savedWeight = Math.round((Number(s.textWeight) || 400) / 100) * 100;
+      textWeight.value = String(Math.max(100, Math.min(900, savedWeight)));
       drawSizeValue.textContent = String(drawSize);
       eraseSizeValue.textContent = String(eraseSize);
       charCols = FIXED_CHAR_COLS;
@@ -689,13 +716,13 @@
     }
   }
 
-  function rasterizeTextIntoDots(text, fontFamily, fontSize) {
+  async function rasterizeTextIntoDots(text, fontFamily, fontSize, fontWeight) {
     const value = String(text || '');
     if (!value) return false;
 
-    // Render at high resolution, then sample the center area of each Braille
-    // dot cell. Font size is expressed in dot-row units, so it remains stable
-    // regardless of the device's CSS pixel size.
+    // Render at high resolution and sample at the same non-uniform X positions
+    // used by the Braille canvas. Text ink starts at the first visible dot in
+    // the upper-left instead of being centered.
     const sampleScale = 10;
     const dotStepY = sampleScale;
     const previewDotStepY = Math.max(1, brailleInkHeight() / 4);
@@ -708,16 +735,36 @@
     if (!octx) return false;
 
     const size = Math.max(4, Math.min(64, Number(fontSize) || 14));
-    const family = String(fontFamily || '').trim() || 'sans-serif';
+    const weight = Math.max(100, Math.min(900, Math.round((Number(fontWeight) || 400) / 100) * 100));
+    const family = String(fontFamily || '').trim() || 'Noto Sans JP';
+    const quotedFamily = family.includes(' ') ? `"${family.replaceAll('"', '')}"` : family;
+    const fontSpec = `${weight} ${size * dotStepY}px ${quotedFamily}`;
+    try { await document.fonts?.load(fontSpec, value.replace(/\s/g, '').slice(0, 64) || 'A'); } catch {}
+
     octx.clearRect(0, 0, offscreen.width, offscreen.height);
     octx.fillStyle = '#000';
-    octx.textAlign = 'center';
-    octx.textBaseline = 'middle';
-    octx.font = `${size * dotStepY}px ${family}`;
-    octx.fillText(value, offscreen.width / 2, offscreen.height / 2);
+    octx.textAlign = 'left';
+    octx.textBaseline = 'alphabetic';
+    octx.font = fontSpec;
+
+    const radius = Math.max(1, Math.floor(dotStepY * .34));
+    const firstDotX = dotXRatios[0] * cellWidth;
+    const inkStartX = Math.max(0, firstDotX - radius);
+    const inkStartY = 0;
+    const lineHeight = Math.max(dotStepY, Math.ceil(size * dotStepY * 1.2));
+    const lines = value.replace(/\r\n?/g, '\n').split('\n');
+
+    lines.forEach((line, lineIndex) => {
+      if (!line) return;
+      const metrics = octx.measureText(line);
+      const left = Number.isFinite(metrics.actualBoundingBoxLeft) ? metrics.actualBoundingBoxLeft : 0;
+      const ascent = metrics.actualBoundingBoxAscent || size * dotStepY * .8;
+      const x = inkStartX + left;
+      const baselineY = inkStartY + lineIndex * lineHeight + ascent;
+      octx.fillText(line, x, baselineY);
+    });
 
     const image = octx.getImageData(0, 0, offscreen.width, offscreen.height).data;
-    const radius = Math.max(1, Math.floor(dotStepY * .34));
     const next = dots.slice();
     let changed = false;
 
@@ -912,21 +959,59 @@
 
   drawBtn.addEventListener('click', () => handleToolTap('draw'));
   eraseBtn.addEventListener('click', () => handleToolTap('erase'));
+  function selectedTextFontCss() {
+    const family = textFont.value;
+    return family === 'Noto Serif JP' ? `'Noto Serif JP',serif` : `'${family}',sans-serif`;
+  }
+
+  function refreshTextControls() {
+    const family = textFont.value;
+    textFontOptions.querySelectorAll('[data-font]').forEach(button => {
+      const selected = button.dataset.font === family;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-checked', selected ? 'true' : 'false');
+    });
+    const size = Math.max(4, Math.min(64, Number(textSize.value) || 14));
+    const weight = Math.max(100, Math.min(900, Math.round((Number(textWeight.value) || 400) / 100) * 100));
+    const sample = (textValue.value || 'Aa あいう').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Aa あいう';
+    textFontOptions.querySelectorAll('.font-option-sample').forEach(node => {
+      node.textContent = sample;
+      node.style.fontWeight = String(weight);
+    });
+    textLivePreview.textContent = textValue.value || 'Aa あいう\n日本語 Preview';
+    textLivePreview.style.fontFamily = selectedTextFontCss();
+    textLivePreview.style.fontWeight = String(weight);
+    textLivePreview.style.fontSize = `${Math.min(32, Math.max(12, size))}px`;
+  }
+
   textBtn.addEventListener('click', () => setTextPanelOpen(!textPanel.classList.contains('open')));
-  textInsertBtn.addEventListener('click', () => {
+  textFontOptions.addEventListener('click', e => {
+    const button = e.target.closest('[data-font]');
+    if (!button) return;
+    textFont.value = button.dataset.font;
+    refreshTextControls();
+    saveStateSoon();
+  });
+  textInsertBtn.addEventListener('click', async () => {
     const value = textValue.value;
     if (!value) return showToast('文字を入力してください');
     const size = Math.max(4, Math.min(64, Number(textSize.value) || 14));
+    const weight = Math.max(100, Math.min(900, Math.round((Number(textWeight.value) || 400) / 100) * 100));
     textSize.value = String(size);
-    const added = rasterizeTextIntoDots(value, textFont.value, size);
+    textWeight.value = String(weight);
+    const added = await rasterizeTextIntoDots(value, textFont.value, size, weight);
     if (!added) return showToast('この設定では追加できるドットがありません');
     showToast('文字を追加しました');
   });
   textValue.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); textInsertBtn.click(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); textInsertBtn.click(); }
   });
-  textFont.addEventListener('change', saveStateSoon);
+  textValue.addEventListener('input', refreshTextControls);
+  textSize.addEventListener('input', refreshTextControls);
+  textWeight.addEventListener('change', refreshTextControls);
   textSize.addEventListener('change', saveStateSoon);
+  textWeight.addEventListener('change', saveStateSoon);
+
 
   function bindBrushMenu(menu, kind) {
     menu.addEventListener('click', e => {
@@ -1006,7 +1091,7 @@
 
   // Stop accidental long-press selection and double-tap zoom inside the app while preserving normal scrolling outside the canvas.
   document.addEventListener('selectstart', e => {
-    if (e.target.closest?.('#tweetText, input.direct-input')) return;
+    if (e.target.closest?.('#tweetText, input.direct-input, textarea.direct-input')) return;
     if (e.target.closest?.('.app')) e.preventDefault();
   });
   let lastTouchEnd=0;
@@ -1021,6 +1106,7 @@
   if (!hadSavedState) applyDefaultHello();
   restoring=false;
   refreshBrushMenus();
+  refreshTextControls();
   recalcColumns();
   renderAll();
   saveStateSoon();

@@ -71,7 +71,7 @@
     .tool-row.secondary button { min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
     .text-panel { display:none; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
     .text-panel.open { display:grid; }
-    .text-panel .text-value, .text-panel .font-field, .text-live-preview, .text-panel-actions { grid-column:1 / -1; }
+    .text-panel .text-value, .text-panel .font-field, .text-dot-preview, .text-panel-actions { grid-column:1 / -1; }
     .text-field { min-width:0; display:flex; flex-direction:column; gap:5px; }
     .text-field > span { color:var(--muted); font-size:11px; font-weight:600; }
     .text-input { width:100%; min-width:0; height:38px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:var(--bg); color:var(--fg); font-size:16px; }
@@ -81,7 +81,10 @@
     .font-option.selected { border-color:var(--blue); color:var(--blue); background:color-mix(in srgb,var(--blue) 8%,var(--bg)); }
     .font-option-name { font-family:var(--ui-font,inherit); font-size:11px; color:var(--muted); line-height:1.2; }
     .font-option-sample { width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; line-height:1.3; }
-    .text-live-preview { min-height:64px; padding:9px 10px; border:1px dashed var(--line); border-radius:9px; background:var(--bg); white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.25; }
+    .text-dot-preview { padding:8px; border:1px dashed var(--line); border-radius:9px; background:var(--bg); }
+    .text-dot-preview > span { display:block; margin-bottom:6px; color:var(--muted); font-size:11px; font-weight:600; }
+    #textDotPreview { display:block; width:100%; height:auto; background:var(--soft); border-radius:6px; }
+    .text-field.weight-field.hidden { display:none; }
     .text-panel-actions { display:flex; justify-content:flex-end; }
     .text-panel-actions button { min-width:96px; border-radius:9px; }
     .meta { font-size:13px; color:var(--muted); margin-bottom:8px; }
@@ -187,8 +190,8 @@
             </div>
           </div>
           <label class="text-field"><span>Size</span><input id="textSize" class="text-input direct-input" type="number" min="4" max="64" step="1" value="14" inputmode="numeric"></label>
-          <label class="text-field"><span>Weight</span><select id="textWeight" class="text-input direct-input"><option value="100">100</option><option value="200">200</option><option value="300">300</option><option value="400" selected>400</option><option value="500">500</option><option value="600">600</option><option value="700">700</option><option value="800">800</option><option value="900">900</option></select></label>
-          <div id="textLivePreview" class="text-live-preview" aria-label="テキストプレビュー">Aa あいう</div>
+          <label id="textWeightField" class="text-field weight-field"><span>Weight</span><select id="textWeight" class="text-input direct-input"></select></label>
+          <div class="text-dot-preview"><span>Dot preview</span><canvas id="textDotPreview" aria-label="ドット変換プレビュー"></canvas></div>
           <div class="text-panel-actions"><button id="textInsertBtn" class="primary" type="button">Add text</button></div>
         </div>
         <div class="tool-row secondary">
@@ -268,8 +271,10 @@
   const textFont = document.getElementById('textFont');
   const textFontOptions = document.getElementById('textFontOptions');
   const textSize = document.getElementById('textSize');
+  const textWeightField = document.getElementById('textWeightField');
   const textWeight = document.getElementById('textWeight');
-  const textLivePreview = document.getElementById('textLivePreview');
+  const textDotPreview = document.getElementById('textDotPreview');
+  const textDotPreviewCtx = textDotPreview.getContext('2d');
   const textInsertBtn = document.getElementById('textInsertBtn');
   const drawSizeValue = document.getElementById('drawSizeValue');
   const eraseSizeValue = document.getElementById('eraseSizeValue');
@@ -284,6 +289,13 @@
   const rowCount = document.getElementById('rowCount');
   const premiumBadge = document.getElementById('premiumBadge');
   const toast = document.getElementById('toast');
+
+  const FONT_CONFIG = {
+    'Noto Sans JP': { css: "'Noto Sans JP',sans-serif", weights: [100,200,300,400,500,600,700,800,900] },
+    'Hachi Maru Pop': { css: "'Hachi Maru Pop',sans-serif", weights: [400] },
+    'Mochiy Pop P One': { css: "'Mochiy Pop P One',sans-serif", weights: [400] },
+    'Noto Serif JP': { css: "'Noto Serif JP',serif", weights: [200,300,400,500,600,700,800,900] }
+  };
 
   let mode = 'draw';
   let drawSize = 1;
@@ -498,11 +510,11 @@
       const rows = Math.max(1, Math.min(40, Number(s.rows) || 6));
       drawSize = Math.max(1, Math.min(6, Number(s.drawSize) || 1));
       eraseSize = Math.max(1, Math.min(6, Number(s.eraseSize) || 1));
-      const allowedFonts = new Set(['Noto Sans JP', 'Hachi Maru Pop', 'Mochiy Pop P One', 'Noto Serif JP']);
-      textFont.value = allowedFonts.has(s.textFont) ? s.textFont : 'Noto Sans JP';
+      textFont.value = FONT_CONFIG[s.textFont] ? s.textFont : 'Noto Sans JP';
       textSize.value = String(Math.max(4, Math.min(64, Number(s.textSize) || 14)));
-      const savedWeight = Math.round((Number(s.textWeight) || 400) / 100) * 100;
-      textWeight.value = String(Math.max(100, Math.min(900, savedWeight)));
+      const supportedWeights = FONT_CONFIG[textFont.value].weights;
+      const savedWeight = Number(s.textWeight) || 400;
+      textWeight.dataset.savedWeight = String(supportedWeights.includes(savedWeight) ? savedWeight : (supportedWeights.includes(400) ? 400 : supportedWeights[0]));
       drawSizeValue.textContent = String(drawSize);
       eraseSizeValue.textContent = String(eraseSize);
       charCols = FIXED_CHAR_COLS;
@@ -721,13 +733,16 @@
     }
   }
 
-  async function rasterizeTextIntoDots(text, fontFamily, fontSize, fontWeight) {
-    const value = String(text || '');
-    if (!value) return false;
+  function normalizeTextWeight(fontFamily, requestedWeight) {
+    const weights = (FONT_CONFIG[fontFamily] || FONT_CONFIG['Noto Sans JP']).weights;
+    const requested = Number(requestedWeight) || 400;
+    return weights.includes(requested) ? requested : (weights.includes(400) ? 400 : weights[0]);
+  }
 
-    // Render at high resolution and sample at the same non-uniform X positions
-    // used by the Braille canvas. Text ink starts at the first visible dot in
-    // the upper-left instead of being centered.
+  async function generateTextDotMask(text, fontFamily, fontSize, fontWeight) {
+    const value = String(text || '');
+    if (!value) return new Uint8Array(dotCols() * dotRows());
+
     const sampleScale = 10;
     const dotStepY = sampleScale;
     const previewDotStepY = Math.max(1, brailleInkHeight() / 4);
@@ -737,11 +752,11 @@
     offscreen.width = Math.ceil(charCols * cellWidth);
     offscreen.height = dotRows() * dotStepY;
     const octx = offscreen.getContext('2d', {willReadFrequently:true});
-    if (!octx) return false;
+    if (!octx) return new Uint8Array(dotCols() * dotRows());
 
     const size = Math.max(4, Math.min(64, Number(fontSize) || 14));
-    const weight = Math.max(100, Math.min(900, Math.round((Number(fontWeight) || 400) / 100) * 100));
-    const family = String(fontFamily || '').trim() || 'Noto Sans JP';
+    const family = FONT_CONFIG[fontFamily] ? fontFamily : 'Noto Sans JP';
+    const weight = normalizeTextWeight(family, fontWeight);
     const quotedFamily = family.includes(' ') ? `"${family.replaceAll('"', '')}"` : family;
     const fontSpec = `${weight} ${size * dotStepY}px ${quotedFamily}`;
     try { await document.fonts?.load(fontSpec, value.replace(/\s/g, '').slice(0, 64) || 'A'); } catch {}
@@ -755,7 +770,6 @@
     const radius = Math.max(1, Math.floor(dotStepY * .34));
     const firstDotX = dotXRatios[0] * cellWidth;
     const inkStartX = Math.max(0, firstDotX - radius);
-    const inkStartY = 0;
     const lineHeight = Math.max(dotStepY, Math.ceil(size * dotStepY * 1.2));
     const lines = value.replace(/\r\n?/g, '\n').split('\n');
 
@@ -764,15 +778,15 @@
       const metrics = octx.measureText(line);
       const left = Number.isFinite(metrics.actualBoundingBoxLeft) ? metrics.actualBoundingBoxLeft : 0;
       const ascent = metrics.actualBoundingBoxAscent || size * dotStepY * .8;
-      const x = inkStartX + left;
-      const baselineY = inkStartY + lineIndex * lineHeight + ascent;
+      // Shift the glyph so its actual ink, not its typographic origin, starts
+      // at the first visible Braille dot column.
+      const x = inkStartX - left;
+      const baselineY = lineIndex * lineHeight + ascent;
       octx.fillText(line, x, baselineY);
     });
 
     const image = octx.getImageData(0, 0, offscreen.width, offscreen.height).data;
-    const next = dots.slice();
-    let changed = false;
-
+    const mask = new Uint8Array(dotCols() * dotRows());
     for (let y = 0; y < dotRows(); y++) {
       const cy = Math.floor((y + .5) * dotStepY);
       for (let x = 0; x < dotCols(); x++) {
@@ -785,13 +799,19 @@
             if (image[(sy * offscreen.width + sx) * 4 + 3] >= 72) { hit = true; break; }
           }
         }
-        if (hit && !next[idx(x, y)]) {
-          next[idx(x, y)] = 1;
-          changed = true;
-        }
+        if (hit) mask[idx(x, y)] = 1;
       }
     }
+    return mask;
+  }
 
+  async function rasterizeTextIntoDots(text, fontFamily, fontSize, fontWeight) {
+    const mask = await generateTextDotMask(text, fontFamily, fontSize, fontWeight);
+    const next = dots.slice();
+    let changed = false;
+    for (let i = 0; i < mask.length; i++) {
+      if (mask[i] && !next[i]) { next[i] = 1; changed = true; }
+    }
     if (!changed) return false;
     pushUndo();
     dots = next;
@@ -965,8 +985,58 @@
   drawBtn.addEventListener('click', () => handleToolTap('draw'));
   eraseBtn.addEventListener('click', () => handleToolTap('erase'));
   function selectedTextFontCss() {
-    const family = textFont.value;
-    return family === 'Noto Serif JP' ? `'Noto Serif JP',serif` : `'${family}',sans-serif`;
+    return (FONT_CONFIG[textFont.value] || FONT_CONFIG['Noto Sans JP']).css;
+  }
+
+  function refreshWeightOptions(preferredWeight = Number(textWeight.value || textWeight.dataset.savedWeight || 400)) {
+    const config = FONT_CONFIG[textFont.value] || FONT_CONFIG['Noto Sans JP'];
+    const nextWeight = normalizeTextWeight(textFont.value, preferredWeight);
+    textWeight.replaceChildren(...config.weights.map(weight => {
+      const option = document.createElement('option');
+      option.value = String(weight);
+      option.textContent = String(weight);
+      option.selected = weight === nextWeight;
+      return option;
+    }));
+    textWeightField.classList.toggle('hidden', config.weights.length <= 1);
+    return nextWeight;
+  }
+
+  let textPreviewVersion = 0;
+  async function renderTextDotPreview() {
+    const version = ++textPreviewVersion;
+    const size = Math.max(4, Math.min(64, Number(textSize.value) || 14));
+    const weight = normalizeTextWeight(textFont.value, textWeight.value);
+    const mask = await generateTextDotMask(textValue.value, textFont.value, size, weight);
+    if (version !== textPreviewVersion) return;
+
+    const cellWidth = 10;
+    const dotStepY = 5;
+    const dotXRatios = measureBrailleDotXRatios();
+    const width = charCols * cellWidth;
+    const height = dotRows() * dotStepY;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    textDotPreview.width = Math.round(width * dpr);
+    textDotPreview.height = Math.round(height * dpr);
+    textDotPreview.style.aspectRatio = `${width} / ${height}`;
+    textDotPreviewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    textDotPreviewCtx.clearRect(0, 0, width, height);
+    const dark = matchMedia('(prefers-color-scheme:dark)').matches;
+    textDotPreviewCtx.fillStyle = dark ? '#e7e9ea' : '#0f1419';
+    const intraDotX = Math.max(1, (dotXRatios[1] - dotXRatios[0]) * cellWidth);
+    const r = Math.max(1.05, Math.min(intraDotX, dotStepY) * .24);
+    for (let y = 0; y < dotRows(); y++) {
+      for (let x = 0; x < dotCols(); x++) {
+        if (!mask[idx(x, y)]) continue;
+        const charX = Math.floor(x / 2);
+        const within = x % 2;
+        const px = charX * cellWidth + dotXRatios[within] * cellWidth;
+        const py = (y + .5) * dotStepY;
+        textDotPreviewCtx.beginPath();
+        textDotPreviewCtx.arc(px, py, r, 0, Math.PI * 2);
+        textDotPreviewCtx.fill();
+      }
+    }
   }
 
   function refreshTextControls() {
@@ -976,17 +1046,12 @@
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-checked', selected ? 'true' : 'false');
     });
-    const size = Math.max(4, Math.min(64, Number(textSize.value) || 14));
-    const weight = Math.max(100, Math.min(900, Math.round((Number(textWeight.value) || 400) / 100) * 100));
-    const sample = (textValue.value || 'Aa あいう').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Aa あいう';
-    textFontOptions.querySelectorAll('.font-option-sample').forEach(node => {
-      node.textContent = sample;
-      node.style.fontWeight = String(weight);
-    });
-    textLivePreview.textContent = textValue.value || 'Aa あいう\n日本語 Preview';
-    textLivePreview.style.fontFamily = selectedTextFontCss();
-    textLivePreview.style.fontWeight = String(weight);
-    textLivePreview.style.fontSize = `${Math.min(32, Math.max(12, size))}px`;
+    const weight = refreshWeightOptions();
+    const inputPreviewSize = Math.min(28, Math.max(16, Number(textSize.value) || 14));
+    textValue.style.fontFamily = selectedTextFontCss();
+    textValue.style.fontWeight = String(weight);
+    textValue.style.fontSize = `${inputPreviewSize}px`;
+    void renderTextDotPreview();
   }
 
   textBtn.addEventListener('click', () => setTextPanelOpen(!textPanel.classList.contains('open')));
@@ -1001,7 +1066,7 @@
     const value = textValue.value;
     if (!value) return showToast('文字を入力してください');
     const size = Math.max(4, Math.min(64, Number(textSize.value) || 14));
-    const weight = Math.max(100, Math.min(900, Math.round((Number(textWeight.value) || 400) / 100) * 100));
+    const weight = normalizeTextWeight(textFont.value, textWeight.value);
     textSize.value = String(size);
     textWeight.value = String(weight);
     const added = await rasterizeTextIntoDots(value, textFont.value, size, weight);

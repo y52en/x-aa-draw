@@ -307,10 +307,10 @@
     const gapUnits = 1;
     const baseWidth = text.length * glyphW + (text.length - 1) * gapUnits;
 
-    // Scale the 5x7 block font as large as possible inside the full dot grid.
-    // On the default 6 Braille rows this uses almost all 24 dot rows.
+    // Scale the 5x7 block font into a wide banner-like HELLO.
+    // Keep vertical scale at or below horizontal scale so letters do not look narrow/tall.
     const scaleX = Math.max(1, Math.floor(dotCols() / baseWidth));
-    const scaleY = Math.max(1, Math.floor(dotRows() / glyphH));
+    const scaleY = Math.max(1, Math.min(scaleX, Math.floor(dotRows() / glyphH)));
     const usedWidth = baseWidth * scaleX;
     const usedHeight = glyphH * scaleY;
     const startX = Math.max(0, Math.floor((dotCols() - usedWidth) / 2));

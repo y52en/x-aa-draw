@@ -615,13 +615,13 @@
     return total;
   }
 
-  function renderDotMaskCanvas(targetCanvas, targetCtx, mask) {
+  function renderDotMaskCanvas(targetCanvas, targetCtx, mask, rowCount = charRows) {
     const cssWidth = targetCanvas.clientWidth || targetCanvas.parentElement.clientWidth;
     if (!(cssWidth > 0)) return;
     const g = canvasGeometry(cssWidth);
     // Use exactly the same geometry as the drawing canvas so previews preserve
     // Braille cell spacing, row leading, dot radius, and overall aspect ratio.
-    const cssHeight = charRows * g.cellHeight;
+    const cssHeight = rowCount * g.cellHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     targetCanvas.style.height = `${cssHeight}px`;
     targetCanvas.width = Math.round(cssWidth * dpr);
@@ -646,7 +646,7 @@
     };
 
     targetCtx.fillStyle = dark ? '#2f3336' : '#cfd9de';
-    for (let y = 0; y < dotRows(); y++) {
+    for (let y = 0; y < rowCount * 4; y++) {
       for (let x = 0; x < dotCols(); x++) {
         const px = dotCenterX(x), py = dotCenterY(y);
         targetCtx.beginPath();
@@ -656,7 +656,7 @@
     }
 
     targetCtx.fillStyle = dark ? '#e7e9ea' : '#0f1419';
-    for (let y = 0; y < dotRows(); y++) {
+    for (let y = 0; y < rowCount * 4; y++) {
       for (let x = 0; x < dotCols(); x++) {
         if (!mask[idx(x, y)]) continue;
         const px = dotCenterX(x), py = dotCenterY(y);
@@ -755,80 +755,67 @@
     return weights.includes(requested) ? requested : (weights.includes(400) ? 400 : weights[0]);
   }
 
-  function compactMaskToTopLeft(mask) {
-    let minX = dotCols(), minY = dotRows();
+  function compactMaskToTopLeft(mask, sourceDotRows) {
+    let minX = dotCols(), minY = sourceDotRows, maxY = -1;
     let found = false;
-    for (let y = 0; y < dotRows(); y++) {
+    for (let y = 0; y < sourceDotRows; y++) {
       for (let x = 0; x < dotCols(); x++) {
-        if (!mask[idx(x, y)]) continue;
+        if (!mask[y * dotCols() + x]) continue;
         found = true;
         if (x < minX) minX = x;
         if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
       }
     }
-    if (!found || (minX === 0 && minY === 0)) return mask;
+    if (!found) return {mask:new Uint8Array(dotCols() * 4), rows:1};
 
-    const compact = new Uint8Array(mask.length);
-    for (let y = minY; y < dotRows(); y++) {
+    const compactDotRows = maxY - minY + 1;
+    const requiredRows = Math.max(1, Math.ceil(compactDotRows / 4));
+    const rows = Math.min(40, Math.max(charRows, requiredRows));
+    const compact = new Uint8Array(dotCols() * rows * 4);
+    for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x < dotCols(); x++) {
-        if (!mask[idx(x, y)]) continue;
-        compact[idx(x - minX, y - minY)] = 1;
+        if (!mask[y * dotCols() + x]) continue;
+        compact[(y - minY) * dotCols() + (x - minX)] = 1;
       }
     }
-    return compact;
+    return {mask:compact, rows};
   }
 
   async function generateTextDotMask(text, fontFamily, fontSize, fontWeight) {
     const value = String(text || '');
-    if (!value) return new Uint8Array(dotCols() * dotRows());
+    if (!value) return {mask:new Uint8Array(dotCols() * charRows * 4), rows:charRows};
+
+    // Preserve the original Text Size semantics: one size unit maps to one
+    // sampled Braille-dot row. This is intentionally much larger than CSS px.
+    const sampleScale = 10;
+    const dotStepY = sampleScale;
+    const previewDotStepY = Math.max(1, brailleInkHeight() / 4);
+    const cellWidth = Math.max(sampleScale * 2, sampleScale * measureBrailleAdvance() / previewDotStepY);
+    const dotXRatios = measureBrailleDotXRatios();
+    const availableWidth = charCols * cellWidth;
 
     const size = Math.max(4, Math.min(64, Number(fontSize) || 14));
     const family = FONT_CONFIG[fontFamily] ? fontFamily : 'Noto Sans JP';
     const weight = normalizeTextWeight(family, fontWeight);
     const quotedFamily = family.includes(' ') ? `"${family.replaceAll('"', '')}"` : family;
-    const fontSpec = `${weight} ${size}px ${quotedFamily}`;
+    const fontSpec = `${weight} ${size * dotStepY}px ${quotedFamily}`;
     try { await document.fonts?.load(fontSpec, value.replace(/\s/g, '').slice(0, 64) || 'A'); } catch {}
 
-    // Work in the same logical coordinate system as the X/Braille preview.
-    // Font Size is therefore a normal CSS px value (e.g. 14 means 14px), not
-    // a count of Braille dot rows. This keeps ordinary Japanese text from
-    // becoming several times larger than the available 27-character width.
-    const advance = Math.max(1, measureBrailleAdvance());
-    const rowHeight = previewLineHeight();
-    const inkHeight = brailleInkHeight();
-    const leading = Math.max(0, (rowHeight - inkHeight) / 2);
-    const dotStepY = inkHeight / 4;
-    const dotXRatios = measureBrailleDotXRatios();
-    const logicalWidth = charCols * advance;
-    const logicalHeight = charRows * rowHeight;
+    const measureCanvas = document.createElement('canvas');
+    const measureCtx = measureCanvas.getContext('2d');
+    if (!measureCtx) return {mask:new Uint8Array(dotCols() * charRows * 4), rows:charRows};
+    measureCtx.font = fontSpec;
 
-    const renderScale = 4;
-    const offscreen = document.createElement('canvas');
-    offscreen.width = Math.max(1, Math.ceil(logicalWidth * renderScale));
-    offscreen.height = Math.max(1, Math.ceil(logicalHeight * renderScale));
-    const octx = offscreen.getContext('2d', {willReadFrequently:true});
-    if (!octx) return new Uint8Array(dotCols() * dotRows());
-    octx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-    octx.clearRect(0, 0, logicalWidth, logicalHeight);
-    octx.fillStyle = '#000';
-    octx.textAlign = 'left';
-    octx.textBaseline = 'alphabetic';
-    octx.font = fontSpec;
-
-    // Character-wise wrapping works for both Japanese and Latin text while
-    // preserving explicit newlines. Nothing to the right of the 27-char area
-    // is silently discarded anymore; it continues on the next visual line.
+    // Wrap without changing the requested font size. Explicit newlines remain
+    // explicit; overlong lines continue on the next 27-character canvas row.
     const wrappedLines = [];
-    const paragraphs = value.replace(/\r\n?/g, '\n').split('\n');
-    for (const paragraph of paragraphs) {
-      if (paragraph === '') {
-        wrappedLines.push('');
-        continue;
-      }
+    for (const paragraph of value.replace(/\r\n?/g, '\n').split('\n')) {
+      if (paragraph === '') { wrappedLines.push(''); continue; }
       let line = '';
       for (const ch of Array.from(paragraph)) {
         const candidate = line + ch;
-        if (line && octx.measureText(candidate).width > logicalWidth) {
+        if (line && measureCtx.measureText(candidate).width > availableWidth) {
           wrappedLines.push(line);
           line = ch;
         } else {
@@ -838,52 +825,69 @@
       wrappedLines.push(line);
     }
 
-    const textLineHeight = Math.max(size * 1.2, size + 2);
-    let y = 0;
-    for (const line of wrappedLines) {
-      if (y >= logicalHeight) break;
-      if (line) {
-        const metrics = octx.measureText(line);
-        const left = Number.isFinite(metrics.actualBoundingBoxLeft) ? metrics.actualBoundingBoxLeft : 0;
-        const ascent = metrics.actualBoundingBoxAscent || size * .8;
-        const baseline = y + ascent;
-        if (baseline <= logicalHeight + size) octx.fillText(line, -left, baseline);
-      }
-      y += textLineHeight;
-    }
+    const lineHeight = Math.max(dotStepY, Math.ceil(size * dotStepY * 1.2));
+    const fontHeight = size * dotStepY;
+    const offscreenHeight = Math.max(dotStepY * 4, Math.ceil((Math.max(1, wrappedLines.length) - 1) * lineHeight + fontHeight * 1.25));
+    const offscreen = document.createElement('canvas');
+    offscreen.width = Math.ceil(availableWidth);
+    offscreen.height = offscreenHeight;
+    const octx = offscreen.getContext('2d', {willReadFrequently:true});
+    if (!octx) return {mask:new Uint8Array(dotCols() * charRows * 4), rows:charRows};
+    octx.clearRect(0, 0, offscreen.width, offscreen.height);
+    octx.fillStyle = '#000';
+    octx.textAlign = 'left';
+    octx.textBaseline = 'alphabetic';
+    octx.font = fontSpec;
 
-    // Read pixels in device coordinates because the backing store is scaled.
+    wrappedLines.forEach((line, lineIndex) => {
+      if (!line) return;
+      const metrics = octx.measureText(line);
+      const left = Number.isFinite(metrics.actualBoundingBoxLeft) ? metrics.actualBoundingBoxLeft : 0;
+      const ascent = metrics.actualBoundingBoxAscent || size * dotStepY * .8;
+      octx.fillText(line, -left, lineIndex * lineHeight + ascent);
+    });
+
     const image = octx.getImageData(0, 0, offscreen.width, offscreen.height).data;
-    const sampleRadius = Math.max(1, Math.floor(Math.min(advance * .18, dotStepY * .34) * renderScale));
-    const mask = new Uint8Array(dotCols() * dotRows());
-    for (let dotY = 0; dotY < dotRows(); dotY++) {
-      const charY = Math.floor(dotY / 4);
-      const withinY = dotY % 4;
-      const logicalY = charY * rowHeight + leading + (withinY + .5) * dotStepY;
-      const cy = Math.floor(logicalY * renderScale);
-      for (let dotX = 0; dotX < dotCols(); dotX++) {
-        const charX = Math.floor(dotX / 2);
-        const withinX = dotX % 2;
-        const logicalX = charX * advance + dotXRatios[withinX] * advance;
-        const cx = Math.floor(logicalX * renderScale);
+    const radius = Math.max(1, Math.floor(dotStepY * .34));
+    const sourceDotRows = Math.max(4, Math.ceil(offscreen.height / dotStepY));
+    const sourceMask = new Uint8Array(dotCols() * sourceDotRows);
+    for (let y = 0; y < sourceDotRows; y++) {
+      const cy = Math.floor((y + .5) * dotStepY);
+      if (cy >= offscreen.height) break;
+      for (let x = 0; x < dotCols(); x++) {
+        const charX = Math.floor(x / 2);
+        const within = x % 2;
+        const cx = Math.floor(charX * cellWidth + dotXRatios[within] * cellWidth);
         let hit = false;
-        for (let sy = Math.max(0, cy - sampleRadius); sy <= Math.min(offscreen.height - 1, cy + sampleRadius) && !hit; sy++) {
-          for (let sx = Math.max(0, cx - sampleRadius); sx <= Math.min(offscreen.width - 1, cx + sampleRadius); sx++) {
-            if (image[(sy * offscreen.width + sx) * 4 + 3] >= 56) { hit = true; break; }
+        for (let sy = Math.max(0, cy - radius); sy <= Math.min(offscreen.height - 1, cy + radius) && !hit; sy++) {
+          for (let sx = Math.max(0, cx - radius); sx <= Math.min(offscreen.width - 1, cx + radius); sx++) {
+            if (image[(sy * offscreen.width + sx) * 4 + 3] >= 72) { hit = true; break; }
           }
         }
-        if (hit) mask[idx(dotX, dotY)] = 1;
+        if (hit) sourceMask[y * dotCols() + x] = 1;
       }
     }
-    return compactMaskToTopLeft(mask);
+    return compactMaskToTopLeft(sourceMask, sourceDotRows);
   }
 
   async function rasterizeTextIntoDots(text, fontFamily, fontSize, fontWeight) {
-    const mask = await generateTextDotMask(text, fontFamily, fontSize, fontWeight);
+    const layout = await generateTextDotMask(text, fontFamily, fontSize, fontWeight);
+    if (layout.rows > charRows) {
+      const oldRows = charRows;
+      const oldDots = dots;
+      charRows = Math.min(40, layout.rows);
+      dots = new Uint8Array(dotCols() * dotRows());
+      const copyRows = Math.min(oldRows * 4, dotRows());
+      for (let y = 0; y < copyRows; y++) {
+        for (let x = 0; x < dotCols(); x++) dots[idx(x, y)] = oldDots[y * dotCols() + x];
+      }
+    }
+
     const next = dots.slice();
     let changed = false;
-    for (let i = 0; i < mask.length; i++) {
-      if (mask[i] && !next[i]) { next[i] = 1; changed = true; }
+    const count = Math.min(next.length, layout.mask.length);
+    for (let i = 0; i < count; i++) {
+      if (layout.mask[i] && !next[i]) { next[i] = 1; changed = true; }
     }
     if (!changed) return false;
     pushUndo();
@@ -1083,9 +1087,9 @@
     const version = ++textPreviewVersion;
     const size = Math.max(4, Math.min(64, Number(textSize.value) || 14));
     const weight = normalizeTextWeight(textFont.value, textWeight.value);
-    const mask = await generateTextDotMask(textValue.value, textFont.value, size, weight);
+    const layout = await generateTextDotMask(textValue.value, textFont.value, size, weight);
     if (version !== textPreviewVersion) return;
-    renderDotMaskCanvas(textDotPreview, textDotPreviewCtx, mask);
+    renderDotMaskCanvas(textDotPreview, textDotPreviewCtx, layout.mask, layout.rows);
   }
 
   function refreshTextControls() {

@@ -7,9 +7,13 @@ A tiny touch-first Unicode Braille AA editor tuned for X/Twitter timeline layout
 - Draw/erase directly with pointer or finger.
 - Converts a 2×4 dot cell to one Unicode Braille character.
 - Uses X timeline body typography as the preview baseline: 15px font / 20px line-height.
-- Calculates the Braille columns from the actual rendered glyph advance in the browser instead of assuming a fixed-width font.
+- The drawing canvas uses the same measured Braille glyph advance and line-height ratio as the preview, so drawn proportions better match the final post.
+- Calculates Braille columns from the actual rendered glyph advance instead of assuming a fixed-width font.
 - Width presets: iPhone 390 / 393 / 430 and X Web 598.
-- Shows an X-style live post preview and an X weighted-length counter for generated Braille content.
+- Standard/Premium length modes: 280 / 25,000.
+- Shows an X-style live post preview with reply, repost, like and share actions.
+- Persists drawing, target width and length mode in localStorage.
+- iOS-oriented interaction: no button press scaling, no long-press text selection, and touch-action rules to avoid accidental zooming while drawing.
 - Copies only the generated AA text.
 
 ## Run

@@ -2,209 +2,96 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,maximum-scale=1" />
   <meta name="theme-color" content="#ffffff" />
   <title>X AA Draw</title>
   <style>
     :root {
       color-scheme: light dark;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --bg: #fff;
-      --fg: #0f1419;
-      --muted: #536471;
-      --line: #eff3f4;
-      --soft: #f7f9f9;
-      --blue: #1d9bf0;
-      --danger: #f4212e;
+      --bg:#fff; --fg:#0f1419; --muted:#536471; --line:#eff3f4; --soft:#f7f9f9;
+      --blue:#1d9bf0; --danger:#f4212e;
     }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body { margin:0; min-height:100%; background:var(--bg); color:var(--fg); }
+    body { overscroll-behavior:none; -webkit-text-size-adjust:100%; }
+    body, .app, button, select, canvas, .tweet { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    button, select { font-family:inherit; font-size:16px; touch-action:manipulation; }
 
-    * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); }
-    body { overscroll-behavior: none; }
-    button, select { font: inherit; }
-
-    .app {
-      width: min(100%, 640px);
-      margin: 0 auto;
-      padding-bottom: calc(20px + env(safe-area-inset-bottom));
-    }
-
+    .app { width:min(100%,640px); margin:0 auto; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
     .topbar {
-      height: 48px;
-      padding: 0 12px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      border-bottom: 1px solid var(--line);
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      background: color-mix(in srgb, var(--bg) 94%, transparent);
-      backdrop-filter: blur(12px);
+      min-height:50px; padding:7px 10px; display:flex; align-items:center; gap:7px;
+      border-bottom:1px solid var(--line); position:sticky; top:0; z-index:10;
+      background:color-mix(in srgb,var(--bg) 94%,transparent); backdrop-filter:blur(12px);
     }
-
-    .title { font-weight: 700; font-size: 17px; margin-right: auto; }
-
+    .title { font-weight:700; font-size:17px; margin-right:auto; white-space:nowrap; }
     select, button {
-      border: 1px solid var(--line);
-      background: var(--bg);
-      color: var(--fg);
-      border-radius: 999px;
-      min-height: 34px;
-      padding: 0 12px;
+      border:1px solid var(--line); background:var(--bg); color:var(--fg); border-radius:999px;
+      min-height:36px; padding:0 11px; transform:none !important;
     }
+    button.primary { border-color:var(--fg); background:var(--fg); color:var(--bg); font-weight:700; }
+    button.active { border-color:var(--blue); color:var(--blue); background:color-mix(in srgb,var(--blue) 8%,var(--bg)); }
+    button.danger { color:var(--danger); }
 
-    button:active { transform: scale(.98); }
-    button.primary { border-color: var(--fg); background: var(--fg); color: var(--bg); font-weight: 700; }
-    button.active { border-color: var(--blue); color: var(--blue); background: color-mix(in srgb, var(--blue) 8%, var(--bg)); }
-    button.danger { color: var(--danger); }
+    .section { padding:12px; }
+    .section + .section { border-top:1px solid var(--line); }
+    .toolbar { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; padding-bottom:10px; }
+    .toolbar::-webkit-scrollbar { display:none; }
+    .toolbar button { flex:0 0 auto; }
+    .meta { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--muted); margin-bottom:8px; }
 
-    .section { padding: 12px; }
-    .section + .section { border-top: 1px solid var(--line); }
+    .draw-wrap { width:100%; background:var(--soft); border:1px solid var(--line); border-radius:14px; overflow:hidden; touch-action:none; }
+    #drawCanvas { display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; }
 
-    .toolbar {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      padding-bottom: 10px;
-    }
-    .toolbar::-webkit-scrollbar { display: none; }
-    .toolbar button { flex: 0 0 auto; }
+    .preview-heading { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
+    .preview-heading strong { font-size:15px; }
+    .counter { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+    .counter.over { color:var(--danger); font-weight:700; }
 
-    .meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 13px;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
-    .draw-wrap {
-      width: 100%;
-      background: var(--soft);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      overflow: hidden;
-      touch-action: none;
-    }
-
-    #drawCanvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      touch-action: none;
-      cursor: crosshair;
-    }
-
-    .preview-heading {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 8px;
-    }
-    .preview-heading strong { font-size: 15px; }
-    .counter { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .counter.over { color: var(--danger); font-weight: 700; }
-
-    .preview-shell {
-      width: 100%;
-      overflow: hidden;
-      position: relative;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: #fff;
-    }
-
+    .preview-shell { width:100%; overflow:hidden; position:relative; border:1px solid var(--line); border-radius:14px; background:#fff; }
     .tweet {
-      width: 390px;
-      background: #fff;
-      color: #0f1419;
-      padding: 12px 16px;
-      transform-origin: top left;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      width:390px; background:#fff; color:#0f1419; padding:12px 16px;
+      transform-origin:top left; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     }
-
-    .tweet-row { display: flex; align-items: flex-start; }
+    .tweet-row { display:flex; align-items:flex-start; }
     .avatar {
-      width: 40px;
-      height: 40px;
-      flex: 0 0 40px;
-      border-radius: 50%;
-      margin-right: 8px;
-      background: #cfd9de;
-      display: grid;
-      place-items: center;
-      color: #536471;
-      font-size: 17px;
-      font-weight: 700;
+      width:40px; height:40px; flex:0 0 40px; border-radius:50%; margin-right:8px; background:#cfd9de;
+      display:grid; place-items:center; color:#536471; font-size:17px; font-weight:700;
     }
-    .tweet-content { min-width: 0; flex: 1; }
-    .tweet-head {
-      display: flex;
-      gap: 4px;
-      min-width: 0;
-      height: 20px;
-      white-space: nowrap;
-      overflow: hidden;
-      font-size: 15px;
-      line-height: 20px;
-    }
-    .name { font-weight: 700; }
-    .handle { color: #536471; overflow: hidden; text-overflow: ellipsis; }
+    .tweet-content { min-width:0; flex:1; }
+    .tweet-head { display:flex; gap:4px; min-width:0; height:20px; white-space:nowrap; overflow:hidden; font-size:15px; line-height:20px; }
+    .name { font-weight:700; }
+    .handle { color:#536471; overflow:hidden; text-overflow:ellipsis; }
     #tweetText {
-      margin-top: 2px;
-      font-size: 15px;
-      line-height: 20px;
-      font-weight: 400;
-      letter-spacing: 0;
-      white-space: pre;
-      overflow: visible;
-      color: #0f1419;
-      min-height: 20px;
+      margin-top:2px; font-size:15px; line-height:20px; font-weight:400; letter-spacing:0;
+      white-space:pre; overflow:visible; color:#0f1419; min-height:20px;
     }
-
-    .footer-note {
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 16px;
-      margin-top: 8px;
+    .tweet-actions {
+      height:30px; margin-top:5px; display:flex; align-items:center; justify-content:space-between;
+      color:#536471; max-width:285px;
     }
+    .action { width:28px; height:28px; display:grid; place-items:center; }
+    .action svg { width:18px; height:18px; display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 
+    .footer-note { color:var(--muted); font-size:12px; line-height:16px; margin-top:8px; }
     .toast {
-      position: fixed;
-      left: 50%;
-      bottom: calc(18px + env(safe-area-inset-bottom));
-      transform: translateX(-50%) translateY(16px);
-      background: #0f1419;
-      color: white;
-      border-radius: 999px;
-      padding: 9px 14px;
-      font-size: 13px;
-      opacity: 0;
-      pointer-events: none;
-      transition: .16s ease;
-      z-index: 30;
+      position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+      background:#0f1419; color:white; border-radius:999px; padding:9px 14px; font-size:13px; opacity:0;
+      pointer-events:none; transition:opacity .16s ease; z-index:30;
     }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
+    .toast.show { opacity:1; }
     .measure {
-      position: fixed;
-      left: -10000px;
-      top: -10000px;
-      visibility: hidden;
-      white-space: pre;
-      font-size: 15px;
-      line-height: 20px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      position:fixed; left:-10000px; top:-10000px; visibility:hidden; white-space:pre;
+      font-size:15px; line-height:20px; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     }
-
-    @media (prefers-color-scheme: dark) {
-      :root { --bg: #000; --fg: #e7e9ea; --muted: #71767b; --line: #2f3336; --soft: #080808; }
-      .preview-shell { border-color: #2f3336; }
-      /* The preview intentionally stays light so glyph metrics/color remain predictable. */
+    @media (max-width:430px) {
+      .topbar { gap:5px; }
+      .title { font-size:16px; }
+      .topbar select { max-width:116px; padding:0 8px; }
+    }
+    @media (prefers-color-scheme:dark) {
+      :root { --bg:#000; --fg:#e7e9ea; --muted:#71767b; --line:#2f3336; --soft:#080808; }
+      .preview-shell { border-color:#2f3336; }
     }
   </style>
 </head>
@@ -212,6 +99,10 @@
   <main class="app">
     <header class="topbar">
       <div class="title">X AA Draw</div>
+      <select id="limitMode" aria-label="文字数上限">
+        <option value="280">通常 280</option>
+        <option value="25000">Premium 25K</option>
+      </select>
       <select id="target" aria-label="X表示幅">
         <option value="390">iPhone 390</option>
         <option value="393">iPhone 393</option>
@@ -222,16 +113,13 @@
 
     <section class="section">
       <div class="toolbar" aria-label="描画ツール">
-        <button id="drawBtn" class="active" type="button">Draw</button>
         <button id="eraseBtn" type="button">Erase</button>
         <button id="undoBtn" type="button">Undo</button>
-        <button id="rowMinus" type="button">− Row</button>
-        <button id="rowPlus" type="button">＋ Row</button>
         <button id="clearBtn" class="danger" type="button">Clear</button>
       </div>
       <div class="meta">
         <span id="gridMeta">—</span>
-        <span>指でそのまま描画</span>
+        <span>指で描画 · EraseはON/OFF</span>
       </div>
       <div class="draw-wrap">
         <canvas id="drawCanvas" aria-label="Braille AA drawing canvas"></canvas>
@@ -250,6 +138,12 @@
             <div class="tweet-content">
               <div class="tweet-head"><span class="name">AA Preview</span><span class="handle">@preview · now</span></div>
               <div id="tweetText">⠀</div>
+              <div class="tweet-actions" aria-hidden="true">
+                <span class="action" title="Reply"><svg viewBox="0 0 24 24"><path d="M20.5 11.5c0 4.7-4.2 8.5-9.3 8.5-1.2 0-2.4-.2-3.4-.6L3.5 21l1.2-3.7A8 8 0 0 1 2 11.5C2 6.8 6.2 3 11.2 3s9.3 3.8 9.3 8.5Z"/></svg></span>
+                <span class="action" title="Repost"><svg viewBox="0 0 24 24"><path d="m7 7 3-3 3 3M10 4v11a3 3 0 0 0 3 3h4"/><path d="m17 17-3 3-3-3M14 20V9a3 3 0 0 0-3-3H7"/></svg></span>
+                <span class="action" title="Like"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></span>
+                <span class="action" title="Share"><svg viewBox="0 0 24 24"><path d="M12 16V3m0 0L8 7m4-4 4 4"/><path d="M5 11v8h14v-8"/></svg></span>
+              </div>
             </div>
           </div>
         </article>
@@ -257,7 +151,7 @@
       <div class="toolbar" style="padding-top:10px;padding-bottom:0">
         <button id="copyBtn" class="primary" type="button">Copy AA</button>
       </div>
-      <div class="footer-note">15px / 20px のXタイムライン本文を基準に、実際に描画されるBraille文字幅から1行の列数を自動計算します。</div>
+      <div class="footer-note">描画面の縦横比もX本文の実測Braille文字幅と20px行高から算出します。内容・端末幅・文字数モードはこの端末に自動保存されます。</div>
     </section>
   </main>
 
@@ -268,35 +162,37 @@
 (() => {
   'use strict';
 
+  const STORAGE_KEY = 'x-aa-draw:v2';
   const canvas = document.getElementById('drawCanvas');
   const ctx = canvas.getContext('2d');
   const target = document.getElementById('target');
+  const limitMode = document.getElementById('limitMode');
   const tweet = document.getElementById('tweet');
   const tweetText = document.getElementById('tweetText');
   const previewShell = document.getElementById('previewShell');
   const measure = document.getElementById('measure');
   const gridMeta = document.getElementById('gridMeta');
   const counter = document.getElementById('counter');
-  const drawBtn = document.getElementById('drawBtn');
   const eraseBtn = document.getElementById('eraseBtn');
   const undoBtn = document.getElementById('undoBtn');
   const clearBtn = document.getElementById('clearBtn');
-  const rowMinus = document.getElementById('rowMinus');
-  const rowPlus = document.getElementById('rowPlus');
   const copyBtn = document.getElementById('copyBtn');
   const toast = document.getElementById('toast');
 
   let mode = 'draw';
   let charCols = 1;
-  let charRows = 8;
+  let charRows = 12;
   let dots = new Uint8Array(2 * 4 * charRows);
   let drawing = false;
   let activePointer = null;
   let lastPoint = null;
   let undoStack = [];
   let toastTimer = 0;
+  let saveTimer = 0;
+  let restoring = false;
 
   const getTargetWidth = () => Number(target.value);
+  const getLimit = () => Number(limitMode.value);
   const dotCols = () => charCols * 2;
   const dotRows = () => charRows * 4;
   const idx = (x, y) => y * dotCols() + x;
@@ -313,14 +209,55 @@
     return measure.getBoundingClientRect().width / 100;
   }
 
+  function previewLineHeight() {
+    const n = parseFloat(getComputedStyle(tweetText).lineHeight);
+    return Number.isFinite(n) ? n : 20;
+  }
+
   function contentWidthForTarget(width) {
-    // X timeline approximation: 16px outer padding, 40px avatar, 8px gap, 16px right padding.
     return width - 16 - 40 - 8 - 16;
+  }
+
+  function saveStateSoon() {
+    if (restoring) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveState, 60);
+  }
+
+  function saveState() {
+    try {
+      const active = [];
+      for (let i = 0; i < dots.length; i++) if (dots[i]) active.push(i);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        target: target.value,
+        limit: limitMode.value,
+        cols: charCols,
+        rows: charRows,
+        active
+      }));
+    } catch {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const s = JSON.parse(raw);
+      if (s.target && [...target.options].some(o => o.value === String(s.target))) target.value = String(s.target);
+      if (s.limit && [...limitMode.options].some(o => o.value === String(s.limit))) limitMode.value = String(s.limit);
+      const cols = Math.max(4, Number(s.cols) || 4);
+      const rows = Math.max(1, Math.min(40, Number(s.rows) || 12));
+      charCols = cols;
+      charRows = rows;
+      dots = new Uint8Array(dotCols() * dotRows());
+      if (Array.isArray(s.active)) for (const i of s.active) if (Number.isInteger(i) && i >= 0 && i < dots.length) dots[i] = 1;
+      return true;
+    } catch { return false; }
   }
 
   function resizeGrid(newCols, newRows, preserve = true) {
     newCols = Math.max(4, newCols | 0);
-    newRows = Math.max(1, newRows | 0);
+    newRows = Math.max(1, Math.min(40, newRows | 0));
     const oldCols = charCols;
     const oldRows = charRows;
     const oldDots = dots;
@@ -332,13 +269,12 @@
       const copyDotCols = Math.min(oldCols * 2, dotCols());
       const copyDotRows = Math.min(oldRows * 4, dotRows());
       for (let y = 0; y < copyDotRows; y++) {
-        for (let x = 0; x < copyDotCols; x++) {
-          dots[idx(x, y)] = oldDots[y * (oldCols * 2) + x];
-        }
+        for (let x = 0; x < copyDotCols; x++) dots[idx(x, y)] = oldDots[y * (oldCols * 2) + x];
       }
     }
     undoStack = [];
     renderAll();
+    saveStateSoon();
   }
 
   function recalcColumns() {
@@ -357,22 +293,20 @@
     const scale = Math.min(1, available / targetWidth);
     tweet.style.transform = `scale(${scale})`;
     const h = tweet.getBoundingClientRect().height;
-    // getBoundingClientRect already includes transform.
     previewShell.style.height = `${Math.ceil(h)}px`;
   }
 
   function dotToBrailleMask(cx, cy) {
     let mask = 0;
-    const x = cx * 2;
-    const y = cy * 4;
-    if (dots[idx(x,     y    )]) mask |= 1 << 0; // dot 1
-    if (dots[idx(x,     y + 1)]) mask |= 1 << 1; // dot 2
-    if (dots[idx(x,     y + 2)]) mask |= 1 << 2; // dot 3
-    if (dots[idx(x + 1, y    )]) mask |= 1 << 3; // dot 4
-    if (dots[idx(x + 1, y + 1)]) mask |= 1 << 4; // dot 5
-    if (dots[idx(x + 1, y + 2)]) mask |= 1 << 5; // dot 6
-    if (dots[idx(x,     y + 3)]) mask |= 1 << 6; // dot 7
-    if (dots[idx(x + 1, y + 3)]) mask |= 1 << 7; // dot 8
+    const x = cx * 2, y = cy * 4;
+    if (dots[idx(x, y)]) mask |= 1 << 0;
+    if (dots[idx(x, y + 1)]) mask |= 1 << 1;
+    if (dots[idx(x, y + 2)]) mask |= 1 << 2;
+    if (dots[idx(x + 1, y)]) mask |= 1 << 3;
+    if (dots[idx(x + 1, y + 1)]) mask |= 1 << 4;
+    if (dots[idx(x + 1, y + 2)]) mask |= 1 << 5;
+    if (dots[idx(x, y + 3)]) mask |= 1 << 6;
+    if (dots[idx(x + 1, y + 3)]) mask |= 1 << 7;
     return mask;
   }
 
@@ -380,10 +314,7 @@
     const lines = [];
     for (let cy = 0; cy < charRows; cy++) {
       const chars = [];
-      for (let cx = 0; cx < charCols; cx++) {
-        chars.push(String.fromCodePoint(0x2800 + dotToBrailleMask(cx, cy)));
-      }
-      // Keep leading Braille blanks (they are meaningful spacing); drop only right-side blanks.
+      for (let cx = 0; cx < charCols; cx++) chars.push(String.fromCodePoint(0x2800 + dotToBrailleMask(cx, cy)));
       while (chars.length && chars[chars.length - 1] === '⠀') chars.pop();
       lines.push(chars.join(''));
     }
@@ -392,7 +323,6 @@
   }
 
   function xWeightedLength(text) {
-    // Generated content is Braille (default Twitter weight 2) plus ASCII newlines (weight 1).
     let total = 0;
     for (const ch of text) total += ch === '\n' ? 1 : 2;
     return total;
@@ -400,8 +330,10 @@
 
   function renderCanvas() {
     const cssWidth = canvas.parentElement.clientWidth;
-    const logicalRatio = dotRows() / dotCols();
-    const cssHeight = Math.max(160, Math.min(520, cssWidth * logicalRatio));
+    const advance = Math.max(1, measureBrailleAdvance());
+    const lineHeight = previewLineHeight();
+    // Key point: use the same character-cell proportions as the X preview.
+    const cssHeight = Math.max(120, cssWidth * ((charRows * lineHeight) / (charCols * advance)));
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.style.height = `${cssHeight}px`;
     canvas.width = Math.round(cssWidth * dpr);
@@ -411,18 +343,14 @@
 
     const sx = cssWidth / dotCols();
     const sy = cssHeight / dotRows();
-    const r = Math.max(1.15, Math.min(sx, sy) * 0.22);
-    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const r = Math.max(1.1, Math.min(sx, sy) * 0.23);
+    const dark = matchMedia('(prefers-color-scheme:dark)').matches;
     ctx.fillStyle = dark ? '#2f3336' : '#cfd9de';
 
-    // Empty dot guides.
     for (let y = 0; y < dotRows(); y++) {
       for (let x = 0; x < dotCols(); x++) {
-        const px = (x + .5) * sx;
-        const py = (y + .5) * sy;
-        ctx.beginPath();
-        ctx.arc(px, py, Math.max(.75, r * .48), 0, Math.PI * 2);
-        ctx.fill();
+        const px = (x + .5) * sx, py = (y + .5) * sy;
+        ctx.beginPath(); ctx.arc(px, py, Math.max(.72, r * .46), 0, Math.PI * 2); ctx.fill();
       }
     }
 
@@ -430,11 +358,8 @@
     for (let y = 0; y < dotRows(); y++) {
       for (let x = 0; x < dotCols(); x++) {
         if (!dots[idx(x, y)]) continue;
-        const px = (x + .5) * sx;
-        const py = (y + .5) * sy;
-        ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-        ctx.fill();
+        const px = (x + .5) * sx, py = (y + .5) * sy;
+        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
       }
     }
   }
@@ -443,39 +368,34 @@
     const text = toBraille();
     tweetText.textContent = text || '⠀';
     const weight = xWeightedLength(text);
-    counter.textContent = `${weight} / 280`;
-    counter.classList.toggle('over', weight > 280);
+    const limit = getLimit();
+    counter.textContent = `${weight.toLocaleString()} / ${limit.toLocaleString()}`;
+    counter.classList.toggle('over', weight > limit);
     gridMeta.textContent = `${charCols} chars × ${charRows} rows`;
     requestAnimationFrame(updatePreviewScale);
   }
 
-  function renderAll() {
-    renderCanvas();
-    renderText();
-  }
+  function renderAll() { renderCanvas(); renderText(); }
 
   function canvasPoint(event) {
     const rect = canvas.getBoundingClientRect();
     const x = Math.max(0, Math.min(dotCols() - 1, Math.floor((event.clientX - rect.left) / rect.width * dotCols())));
     const y = Math.max(0, Math.min(dotRows() - 1, Math.floor((event.clientY - rect.top) / rect.height * dotRows())));
-    return { x, y };
+    return {x,y};
   }
 
-  function paintPoint(x, y) {
-    dots[idx(x, y)] = mode === 'draw' ? 1 : 0;
-  }
-
+  function paintPoint(x, y) { dots[idx(x,y)] = mode === 'draw' ? 1 : 0; }
   function paintLine(a, b) {
-    let x0 = a.x, y0 = a.y, x1 = b.x, y1 = b.y;
-    const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
-    const dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
-    let err = dx + dy;
+    let x0=a.x, y0=a.y, x1=b.x, y1=b.y;
+    const dx=Math.abs(x1-x0), sx=x0<x1?1:-1;
+    const dy=-Math.abs(y1-y0), sy=y0<y1?1:-1;
+    let err=dx+dy;
     while (true) {
-      paintPoint(x0, y0);
-      if (x0 === x1 && y0 === y1) break;
-      const e2 = 2 * err;
-      if (e2 >= dy) { err += dy; x0 += sx; }
-      if (e2 <= dx) { err += dx; y0 += sy; }
+      paintPoint(x0,y0);
+      if (x0===x1 && y0===y1) break;
+      const e2=2*err;
+      if (e2>=dy) { err+=dy; x0+=sx; }
+      if (e2<=dx) { err+=dx; y0+=sy; }
     }
   }
 
@@ -487,88 +407,74 @@
   canvas.addEventListener('pointerdown', e => {
     if (activePointer !== null) return;
     e.preventDefault();
-    activePointer = e.pointerId;
+    activePointer=e.pointerId;
     canvas.setPointerCapture(e.pointerId);
-    pushUndo();
-    drawing = true;
-    lastPoint = canvasPoint(e);
-    paintPoint(lastPoint.x, lastPoint.y);
-    renderAll();
+    pushUndo(); drawing=true; lastPoint=canvasPoint(e); paintPoint(lastPoint.x,lastPoint.y); renderAll();
   });
-
   canvas.addEventListener('pointermove', e => {
     if (!drawing || e.pointerId !== activePointer) return;
     e.preventDefault();
-    const p = canvasPoint(e);
-    if (p.x === lastPoint.x && p.y === lastPoint.y) return;
-    paintLine(lastPoint, p);
-    lastPoint = p;
-    renderAll();
+    const p=canvasPoint(e);
+    if (p.x===lastPoint.x && p.y===lastPoint.y) return;
+    paintLine(lastPoint,p); lastPoint=p; renderAll();
   });
-
   function endStroke(e) {
     if (e.pointerId !== activePointer) return;
-    drawing = false;
-    activePointer = null;
-    lastPoint = null;
+    drawing=false; activePointer=null; lastPoint=null; saveStateSoon();
   }
   canvas.addEventListener('pointerup', endStroke);
   canvas.addEventListener('pointercancel', endStroke);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-  function setMode(next) {
-    mode = next;
-    drawBtn.classList.toggle('active', mode === 'draw');
+  eraseBtn.addEventListener('click', () => {
+    mode = mode === 'erase' ? 'draw' : 'erase';
     eraseBtn.classList.toggle('active', mode === 'erase');
-  }
-  drawBtn.addEventListener('click', () => setMode('draw'));
-  eraseBtn.addEventListener('click', () => setMode('erase'));
+    eraseBtn.textContent = mode === 'erase' ? 'Erase ✓' : 'Erase';
+  });
 
   undoBtn.addEventListener('click', () => {
-    const prev = undoStack.pop();
+    const prev=undoStack.pop();
     if (!prev) return;
-    dots = prev;
-    renderAll();
+    dots=prev; renderAll(); saveStateSoon();
   });
 
   clearBtn.addEventListener('click', () => {
     if (!dots.some(Boolean)) return;
-    pushUndo();
-    dots.fill(0);
-    renderAll();
+    pushUndo(); dots.fill(0); renderAll(); saveStateSoon();
   });
 
-  rowMinus.addEventListener('click', () => resizeGrid(charCols, Math.max(1, charRows - 1), true));
-  rowPlus.addEventListener('click', () => resizeGrid(charCols, Math.min(24, charRows + 1), true));
-
   copyBtn.addEventListener('click', async () => {
-    const text = toBraille();
+    const text=toBraille();
     if (!text) return showToast('まだ何も描かれていません');
     try {
-      await navigator.clipboard.writeText(text);
-      showToast('コピーしました');
+      await navigator.clipboard.writeText(text); showToast('コピーしました');
     } catch {
-      const area = document.createElement('textarea');
-      area.value = text;
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      document.execCommand('copy');
-      area.remove();
+      const area=document.createElement('textarea');
+      area.value=text; area.style.position='fixed'; area.style.opacity='0'; area.style.fontSize='16px';
+      document.body.appendChild(area); area.focus({preventScroll:true}); area.select(); document.execCommand('copy'); area.remove();
       showToast('コピーしました');
     }
   });
 
-  target.addEventListener('change', recalcColumns);
-  window.addEventListener('resize', () => {
-    renderCanvas();
-    updatePreviewScale();
-  }, { passive: true });
+  target.addEventListener('change', () => { recalcColumns(); saveStateSoon(); });
+  limitMode.addEventListener('change', () => { renderText(); saveStateSoon(); });
 
-  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', renderCanvas);
+  window.addEventListener('resize', () => { renderCanvas(); updatePreviewScale(); }, {passive:true});
+  matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', renderCanvas);
 
-  // Font metrics settle after initial layout on Safari.
-  document.fonts?.ready.then(recalcColumns).catch(() => {});
+  // Stop accidental long-press selection and double-tap zoom inside the app while preserving normal scrolling outside the canvas.
+  document.addEventListener('selectstart', e => { if (e.target.closest?.('.app')) e.preventDefault(); });
+  let lastTouchEnd=0;
+  document.addEventListener('touchend', e => {
+    const now=Date.now();
+    if (now-lastTouchEnd <= 300 && e.target.closest?.('button,select')) e.preventDefault();
+    lastTouchEnd=now;
+  }, {passive:false});
+
+  restoring=true;
+  loadState();
+  restoring=false;
+  document.fonts?.ready.then(() => { recalcColumns(); saveStateSoon(); }).catch(() => { recalcColumns(); });
   recalcColumns();
 })();
 </script>

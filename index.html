@@ -75,6 +75,11 @@
     .text-field { min-width:0; display:flex; flex-direction:column; gap:5px; }
     .text-field > span { color:var(--muted); font-size:11px; font-weight:600; }
     .text-input { width:100%; min-width:0; height:38px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:var(--bg); color:var(--fg); font-size:16px; }
+    .text-size-control { display:grid; grid-template-columns:38px minmax(0,1fr) 38px; gap:6px; }
+    .text-size-control button { width:38px; min-width:38px; height:38px; min-height:38px; padding:0; border-radius:9px; font-size:20px; line-height:1; }
+    .text-size-control .text-input { text-align:center; padding:0 6px; font-variant-numeric:tabular-nums; -moz-appearance:textfield; appearance:textfield; }
+    .text-size-control .text-input::-webkit-outer-spin-button,
+    .text-size-control .text-input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
     textarea.text-input { height:auto; min-height:78px; padding:9px 10px; line-height:1.35; resize:vertical; }
     .font-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
     .font-option { min-width:0; min-height:58px; border-radius:10px; padding:7px 9px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; overflow:hidden; }
@@ -189,7 +194,7 @@
               <button class="font-option" type="button" data-font="Noto Serif JP" role="radio" aria-checked="false" style="font-family:'Noto Serif JP',serif"><span class="font-option-name">Noto Serif Japanese</span><span class="font-option-sample">Aa あいう</span></button>
             </div>
           </div>
-          <label class="text-field"><span>Size</span><input id="textSize" class="text-input direct-input" type="number" min="4" max="64" step="1" value="14" inputmode="numeric"></label>
+          <div class="text-field"><span>Size</span><div class="text-size-control"><button id="textSizeMinus" type="button" aria-label="テキストサイズを1小さくする">−</button><input id="textSize" class="text-input direct-input" type="number" min="4" max="64" step="1" value="14" inputmode="numeric" aria-label="テキストサイズ"><button id="textSizePlus" type="button" aria-label="テキストサイズを1大きくする">＋</button></div></div>
           <label id="textWeightField" class="text-field weight-field"><span>Weight</span><select id="textWeight" class="text-input direct-input"></select></label>
           <div class="text-dot-preview"><span>Dot preview</span><canvas id="textDotPreview" aria-label="ドット変換プレビュー"></canvas></div>
           <div class="text-panel-actions"><button id="textInsertBtn" class="primary" type="button">Add text</button></div>
@@ -271,6 +276,8 @@
   const textFont = document.getElementById('textFont');
   const textFontOptions = document.getElementById('textFontOptions');
   const textSize = document.getElementById('textSize');
+  const textSizeMinus = document.getElementById('textSizeMinus');
+  const textSizePlus = document.getElementById('textSizePlus');
   const textWeightField = document.getElementById('textWeightField');
   const textWeight = document.getElementById('textWeight');
   const textDotPreview = document.getElementById('textDotPreview');
@@ -1118,10 +1125,29 @@
   textValue.addEventListener('keydown', e => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); textInsertBtn.click(); }
   });
+  function setTextSize(value, {save = true} = {}) {
+    const size = Math.max(4, Math.min(64, Number.parseInt(value, 10) || 14));
+    textSize.value = String(size);
+    textSizeMinus.disabled = size <= 4;
+    textSizePlus.disabled = size >= 64;
+    refreshTextControls();
+    if (save) saveStateSoon();
+    return size;
+  }
+
   textValue.addEventListener('input', refreshTextControls);
-  textSize.addEventListener('input', refreshTextControls);
+  textSizeMinus.addEventListener('click', () => setTextSize((Number.parseInt(textSize.value, 10) || 14) - 1));
+  textSizePlus.addEventListener('click', () => setTextSize((Number.parseInt(textSize.value, 10) || 14) + 1));
+  textSize.addEventListener('input', () => {
+    if (textSize.value === '') return;
+    const size = Math.max(4, Math.min(64, Number.parseInt(textSize.value, 10) || 14));
+    textSizeMinus.disabled = size <= 4;
+    textSizePlus.disabled = size >= 64;
+    refreshTextControls();
+  });
+  textSize.addEventListener('change', () => setTextSize(textSize.value));
+  textSize.addEventListener('blur', () => setTextSize(textSize.value));
   textWeight.addEventListener('change', refreshTextControls);
-  textSize.addEventListener('change', saveStateSoon);
   textWeight.addEventListener('change', saveStateSoon);
 
 
@@ -1218,7 +1244,7 @@
   if (!hadSavedState) applyDefaultHello();
   restoring=false;
   refreshBrushMenus();
-  refreshTextControls();
+  setTextSize(textSize.value, {save:false});
   recalcColumns();
   renderAll();
   saveStateSoon();

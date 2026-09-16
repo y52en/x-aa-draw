@@ -13,7 +13,7 @@
       --blue:#1d9bf0; --danger:#f4212e;
     }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-    html, body { margin:0; min-height:100%; background:var(--bg); color:var(--fg); }
+    html, body { margin:0; min-height:100%; background:var(--bg); color:var(--fg); touch-action:manipulation; }
     body { overscroll-behavior:none; -webkit-text-size-adjust:100%; }
     body, .app, button, select, canvas, .tweet { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
     #tweetText, input.direct-input { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
@@ -46,10 +46,16 @@
     .tool-row { display:flex; align-items:center; gap:8px; min-width:0; }
     .tool-row.secondary { padding-left:0; }
     .button-icon { width:16px; height:16px; flex:0 0 16px; display:block; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
-    .tool-with-size { display:flex; align-items:center; gap:7px; min-width:0; flex:1 1 0; }
-    .tool-with-size button { flex:0 0 auto; }
-    .brush-slider { width:100%; min-width:70px; max-width:150px; accent-color:var(--blue); touch-action:manipulation; }
-    .brush-value { width:14px; flex:0 0 14px; text-align:center; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+    .primary-tools { overflow:visible; }
+    .tool-button-wrap { position:relative; flex:1 1 0; min-width:0; }
+    .tool-button-wrap > button { width:100%; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .tool-size-badge { min-width:18px; height:18px; padding:0 5px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; background:var(--soft); color:var(--muted); font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
+    button.active .tool-size-badge { background:color-mix(in srgb,var(--blue) 14%,var(--bg)); color:var(--blue); }
+    .brush-menu { position:absolute; top:calc(100% + 6px); left:0; z-index:25; width:142px; padding:7px; display:none; grid-template-columns:repeat(3,1fr); gap:5px; border:1px solid var(--line); border-radius:12px; background:var(--bg); box-shadow:0 6px 24px rgba(0,0,0,.16); }
+    .tool-button-wrap.erase-wrap .brush-menu { left:auto; right:0; }
+    .brush-menu.open { display:grid; }
+    .brush-menu button { width:38px; min-width:38px; min-height:34px; padding:0; border-radius:9px; font-size:14px; font-variant-numeric:tabular-nums; }
+    .brush-menu button.selected { border-color:var(--blue); color:var(--blue); background:color-mix(in srgb,var(--blue) 8%,var(--bg)); font-weight:700; }
     .tool-row.secondary button { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
     .meta { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--muted); margin-bottom:8px; }
 
@@ -77,11 +83,11 @@
       display:grid; place-items:center; color:#536471; font-size:17px; font-weight:700;
     }
     .tweet-content { min-width:0; flex:1; }
-    .tweet-head { display:flex; gap:4px; min-width:0; height:20px; white-space:nowrap; overflow:hidden; font-size:15px; line-height:20px; }
-    .name { font-weight:700; }
-    .premium-badge { display:none; width:16px; height:16px; flex:0 0 16px; color:#1d9bf0; }
-    .premium-badge.show { display:block; }
-    .premium-badge svg { width:16px; height:16px; display:block; fill:currentColor; }
+    .tweet-head { display:flex; align-items:center; gap:0; min-width:0; height:20px; white-space:nowrap; overflow:hidden; font-size:15px; line-height:20px; }
+    .name { font-weight:700; margin-right:2px; }
+    .premium-badge { display:none; width:17px; height:17px; flex:0 0 17px; color:#1d9bf0; margin-right:4px; align-items:center; justify-content:center; line-height:0; }
+    .premium-badge.show { display:inline-flex; }
+    .premium-badge svg { width:17px; height:17px; display:block; fill:currentColor; }
     .handle { color:#536471; overflow:hidden; text-overflow:ellipsis; }
     #tweetText {
       margin-top:2px; font-size:15px; line-height:20px; font-weight:400; letter-spacing:0;
@@ -131,15 +137,17 @@
     <section class="section">
       <div class="tool-rows" aria-label="描画ツール">
         <div class="tool-row primary-tools">
-          <div class="tool-with-size">
-            <button id="drawBtn" class="active" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.8-10.8a2.1 2.1 0 0 0 0-3l-1-1a2.1 2.1 0 0 0-3 0L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg><span>Draw</span></button>
-            <input id="drawSize" class="brush-slider" type="range" min="1" max="6" step="1" value="1" aria-label="Drawサイズ">
-            <span id="drawSizeValue" class="brush-value">1</span>
+          <div class="tool-button-wrap draw-wrap-button">
+            <button id="drawBtn" class="active" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.8-10.8a2.1 2.1 0 0 0 0-3l-1-1a2.1 2.1 0 0 0-3 0L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg><span>Draw</span><span id="drawSizeValue" class="tool-size-badge">1</span></button>
+            <div id="drawSizeMenu" class="brush-menu" aria-label="Drawサイズ選択">
+              <button type="button" data-size="1">1</button><button type="button" data-size="2">2</button><button type="button" data-size="3">3</button><button type="button" data-size="4">4</button><button type="button" data-size="5">5</button><button type="button" data-size="6">6</button>
+            </div>
           </div>
-          <div class="tool-with-size">
-            <button id="eraseBtn" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 17 9.5-9.5a2.1 2.1 0 0 0 0-3l-1-1a2.1 2.1 0 0 0-3 0L3 13l4 4Z"/><path d="m10 10 4 4M7 17h10"/></svg><span>Erase</span></button>
-            <input id="eraseSize" class="brush-slider" type="range" min="1" max="6" step="1" value="1" aria-label="Eraseサイズ">
-            <span id="eraseSizeValue" class="brush-value">1</span>
+          <div class="tool-button-wrap erase-wrap">
+            <button id="eraseBtn" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 17 9.5-9.5a2.1 2.1 0 0 0 0-3l-1-1a2.1 2.1 0 0 0-3 0L3 13l4 4Z"/><path d="m10 10 4 4M7 17h10"/></svg><span>Erase</span><span id="eraseSizeValue" class="tool-size-badge">1</span></button>
+            <div id="eraseSizeMenu" class="brush-menu" aria-label="Eraseサイズ選択">
+              <button type="button" data-size="1">1</button><button type="button" data-size="2">2</button><button type="button" data-size="3">3</button><button type="button" data-size="4">4</button><button type="button" data-size="5">5</button><button type="button" data-size="6">6</button>
+            </div>
           </div>
         </div>
         <div class="tool-row secondary">
@@ -216,10 +224,10 @@
   const counter = document.getElementById('counter');
   const eraseBtn = document.getElementById('eraseBtn');
   const drawBtn = document.getElementById('drawBtn');
-  const drawSizeInput = document.getElementById('drawSize');
-  const eraseSizeInput = document.getElementById('eraseSize');
   const drawSizeValue = document.getElementById('drawSizeValue');
   const eraseSizeValue = document.getElementById('eraseSizeValue');
+  const drawSizeMenu = document.getElementById('drawSizeMenu');
+  const eraseSizeMenu = document.getElementById('eraseSizeMenu');
   const undoBtn = document.getElementById('undoBtn');
   const clearBtn = document.getElementById('clearBtn');
   const copyBtn = document.getElementById('copyBtn');
@@ -328,8 +336,6 @@
       const rows = Math.max(1, Math.min(40, Number(s.rows) || 3));
       drawSize = Math.max(1, Math.min(6, Number(s.drawSize) || 1));
       eraseSize = Math.max(1, Math.min(6, Number(s.eraseSize) || 1));
-      drawSizeInput.value = String(drawSize);
-      eraseSizeInput.value = String(eraseSize);
       drawSizeValue.textContent = String(drawSize);
       eraseSizeValue.textContent = String(eraseSize);
       charCols = cols;
@@ -600,13 +606,21 @@
       cancelStrokeForPinch();
     }
   }, {passive:true});
+  let lastCanvasTapEnd = 0;
   canvas.addEventListener('touchend', e => {
+    const wasZooming = zoomGesture || multiTouch;
     if (zoomGesture && e.touches.length === 0) {
       pointerIds.clear();
       multiTouch = false;
       zoomGesture = false;
     }
-  }, {passive:true});
+    // iOS Safari: keep pinch zoom, but suppress the second tap of double-tap zoom.
+    if (!wasZooming && e.touches.length === 0 && e.changedTouches.length === 1) {
+      const now = Date.now();
+      if (now - lastCanvasTapEnd < 350) e.preventDefault();
+      lastCanvasTapEnd = now;
+    }
+  }, {passive:false});
   canvas.addEventListener('touchcancel', e => {
     if (e.touches.length === 0) {
       pointerIds.clear();
@@ -627,8 +641,52 @@
   }, {passive:true});
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-  eraseBtn.addEventListener('click', () => setMode('erase'));
-  drawBtn.addEventListener('click', () => setMode('draw'));
+  function closeBrushMenus() {
+    drawSizeMenu.classList.remove('open');
+    eraseSizeMenu.classList.remove('open');
+  }
+
+  function refreshBrushMenus() {
+    drawSizeValue.textContent = String(drawSize);
+    eraseSizeValue.textContent = String(eraseSize);
+    drawSizeMenu.querySelectorAll('[data-size]').forEach(b => b.classList.toggle('selected', Number(b.dataset.size) === drawSize));
+    eraseSizeMenu.querySelectorAll('[data-size]').forEach(b => b.classList.toggle('selected', Number(b.dataset.size) === eraseSize));
+  }
+
+  function handleToolTap(kind) {
+    const same = mode === kind;
+    if (!same) {
+      setMode(kind);
+      closeBrushMenus();
+      return;
+    }
+    const own = kind === 'draw' ? drawSizeMenu : eraseSizeMenu;
+    const other = kind === 'draw' ? eraseSizeMenu : drawSizeMenu;
+    other.classList.remove('open');
+    own.classList.toggle('open');
+    refreshBrushMenus();
+  }
+
+  drawBtn.addEventListener('click', () => handleToolTap('draw'));
+  eraseBtn.addEventListener('click', () => handleToolTap('erase'));
+
+  function bindBrushMenu(menu, kind) {
+    menu.addEventListener('click', e => {
+      const button = e.target.closest('[data-size]');
+      if (!button) return;
+      const value = Math.max(1, Math.min(6, Number(button.dataset.size) || 1));
+      if (kind === 'draw') drawSize = value; else eraseSize = value;
+      refreshBrushMenus();
+      closeBrushMenus();
+      saveStateSoon();
+    });
+  }
+  bindBrushMenu(drawSizeMenu, 'draw');
+  bindBrushMenu(eraseSizeMenu, 'erase');
+
+  document.addEventListener('pointerdown', e => {
+    if (!e.target.closest?.('.tool-button-wrap')) closeBrushMenus();
+  });
 
   undoBtn.addEventListener('click', () => {
     const prev=undoStack.pop();
@@ -671,15 +729,6 @@
 
   target.addEventListener('change', () => { recalcColumns(); saveStateSoon(); });
   limitMode.addEventListener('change', () => { renderText(); saveStateSoon(); });
-  function commitBrushSize(input, kind) {
-    const value = Math.max(1, Math.min(6, Number.parseInt(input.value, 10) || 1));
-    input.value = String(value);
-    if (kind === 'draw') { drawSize = value; drawSizeValue.textContent = String(value); }
-    else { eraseSize = value; eraseSizeValue.textContent = String(value); }
-    saveStateSoon();
-  }
-  drawSizeInput.addEventListener('input', () => commitBrushSize(drawSizeInput, 'draw'));
-  eraseSizeInput.addEventListener('input', () => commitBrushSize(eraseSizeInput, 'erase'));
 
   window.addEventListener('resize', () => { renderCanvas(); updatePreviewScale(); }, {passive:true});
   matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', renderCanvas);
@@ -699,6 +748,7 @@
   restoring=true;
   loadState();
   restoring=false;
+  refreshBrushMenus();
   document.fonts?.ready.then(() => { recalcColumns(); saveStateSoon(); }).catch(() => { recalcColumns(); });
   recalcColumns();
 })();

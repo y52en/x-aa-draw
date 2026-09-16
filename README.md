@@ -13,7 +13,7 @@ A tiny touch-first Unicode Braille AA editor tuned for X/Twitter timeline layout
 - Standard/Premium length modes: 280 / 25,000.
 - Shows an X-style live post preview with reply, repost, like and share actions.
 - Persists drawing, target width and length mode in localStorage.
-- iOS-oriented interaction: no button press scaling, no long-press text selection, and touch-action rules to avoid accidental zooming while drawing.
+- iOS-oriented interaction: double-tap zoom is suppressed while two-finger pinch zoom remains available; drawing is locked for the full pinch gesture.
 - Copies only the generated AA text.
 
 - Draw and Erase have independent persisted 1–6 brush-size sliders; drawing tools are on the first row and Undo/Reset are on the second row.

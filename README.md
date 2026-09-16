@@ -23,3 +23,10 @@ python3 -m http.server 8787 --bind 127.0.0.1
 ```
 
 No third-party runtime dependencies are required.
+
+## Touch / selection behavior
+
+- Canvas corners are square so edge cells are never clipped.
+- One finger draws; when a second touch joins, the in-progress stroke is rolled back and the browser handles pinch zoom.
+- Draw and Erase are explicit modes.
+- X preview body text remains selectable/copyable while editor chrome stays non-selectable.

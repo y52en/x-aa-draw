@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,maximum-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <title>X AA Draw</title>
   <style>
@@ -16,6 +16,7 @@
     html, body { margin:0; min-height:100%; background:var(--bg); color:var(--fg); }
     body { overscroll-behavior:none; -webkit-text-size-adjust:100%; }
     body, .app, button, select, canvas, .tweet { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    #tweetText { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; cursor:text; }
     button, select { font-family:inherit; font-size:16px; touch-action:manipulation; }
 
     .app { width:min(100%,640px); margin:0 auto; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
@@ -37,11 +38,12 @@
     .section + .section { border-top:1px solid var(--line); }
     .toolbar { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; padding-bottom:10px; }
     .toolbar::-webkit-scrollbar { display:none; }
-    .toolbar button { flex:0 0 auto; }
+    .toolbar button { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .button-icon { width:16px; height:16px; flex:0 0 16px; display:block; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
     .meta { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--muted); margin-bottom:8px; }
 
-    .draw-wrap { width:100%; background:var(--soft); border:1px solid var(--line); border-radius:14px; overflow:hidden; touch-action:none; }
-    #drawCanvas { display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; }
+    .draw-wrap { width:100%; background:var(--soft); border:1px solid var(--line); border-radius:0; overflow:hidden; touch-action:pinch-zoom; }
+    #drawCanvas { display:block; width:100%; height:auto; touch-action:pinch-zoom; cursor:crosshair; }
     .size-controls { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:10px; }
     .size-controls button { width:44px; min-width:44px; padding:0; font-size:22px; line-height:1; font-weight:500; }
     .size-label { min-width:72px; text-align:center; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
@@ -116,13 +118,14 @@
 
     <section class="section">
       <div class="toolbar" aria-label="描画ツール">
-        <button id="eraseBtn" type="button">Erase</button>
-        <button id="undoBtn" type="button">Undo</button>
-        <button id="clearBtn" class="danger" type="button">Clear</button>
+        <button id="eraseBtn" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 17 9.5-9.5a2.1 2.1 0 0 0 0-3l-1-1a2.1 2.1 0 0 0-3 0L3 13l4 4Z"/><path d="m10 10 4 4M7 17h10"/></svg><span>Erase</span></button>
+        <button id="drawBtn" class="active" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.8-10.8a2.1 2.1 0 0 0 0-3l-1-1a2.1 2.1 0 0 0-3 0L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg><span>Draw</span></button>
+        <button id="undoBtn" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M5 12h8a6 6 0 0 1 6 6"/></svg><span>Undo</span></button>
+        <button id="clearBtn" class="danger" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Clear</span></button>
       </div>
       <div class="meta">
         <span id="gridMeta">—</span>
-        <span>指で描画 · EraseはON/OFF</span>
+        <span>1本指で描画 · 2本指でズーム</span>
       </div>
       <div class="draw-wrap">
         <canvas id="drawCanvas" aria-label="Braille AA drawing canvas"></canvas>
@@ -157,7 +160,7 @@
         </article>
       </div>
       <div class="toolbar" style="padding-top:10px;padding-bottom:0">
-        <button id="copyBtn" class="primary" type="button">Copy AA</button>
+        <button id="copyBtn" class="primary" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span>Copy AA</span></button>
       </div>
       <div class="footer-note">描画面の縦横比もX本文の実測Braille文字幅と20px行高から算出します。内容・端末幅・文字数モードはこの端末に自動保存されます。</div>
     </section>
@@ -182,6 +185,7 @@
   const gridMeta = document.getElementById('gridMeta');
   const counter = document.getElementById('counter');
   const eraseBtn = document.getElementById('eraseBtn');
+  const drawBtn = document.getElementById('drawBtn');
   const undoBtn = document.getElementById('undoBtn');
   const clearBtn = document.getElementById('clearBtn');
   const copyBtn = document.getElementById('copyBtn');
@@ -197,6 +201,10 @@
   let drawing = false;
   let activePointer = null;
   let lastPoint = null;
+  const pointerIds = new Set();
+  let multiTouch = false;
+  let strokeBackup = null;
+  let strokeUndoPushed = false;
   let undoStack = [];
   let toastTimer = 0;
   let saveTimer = 0;
@@ -449,33 +457,79 @@
     if (undoStack.length > 30) undoStack.shift();
   }
 
-  canvas.addEventListener('pointerdown', e => {
-    if (activePointer !== null) return;
-    e.preventDefault();
-    activePointer=e.pointerId;
-    canvas.setPointerCapture(e.pointerId);
-    pushUndo(); drawing=true; lastPoint=canvasPoint(e); paintPoint(lastPoint.x,lastPoint.y); renderAll();
-  });
-  canvas.addEventListener('pointermove', e => {
-    if (!drawing || e.pointerId !== activePointer) return;
-    e.preventDefault();
-    const p=canvasPoint(e);
-    if (p.x===lastPoint.x && p.y===lastPoint.y) return;
-    paintLine(lastPoint,p); lastPoint=p; renderAll();
-  });
-  function endStroke(e) {
-    if (e.pointerId !== activePointer) return;
-    drawing=false; activePointer=null; lastPoint=null; saveStateSoon();
+  function setMode(next) {
+    mode = next;
+    drawBtn.classList.toggle('active', mode === 'draw');
+    eraseBtn.classList.toggle('active', mode === 'erase');
   }
-  canvas.addEventListener('pointerup', endStroke);
-  canvas.addEventListener('pointercancel', endStroke);
+
+  function cancelStrokeForPinch() {
+    if (drawing && strokeBackup) {
+      dots = strokeBackup;
+      if (strokeUndoPushed) undoStack.pop();
+      renderAll();
+    }
+    drawing = false;
+    activePointer = null;
+    lastPoint = null;
+    strokeBackup = null;
+    strokeUndoPushed = false;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    pointerIds.add(e.pointerId);
+
+    // As soon as a second finger is involved, cancel the pending stroke and
+    // leave the gesture to Safari/browser pinch-zoom.
+    if (e.pointerType === 'touch' && pointerIds.size >= 2) {
+      multiTouch = true;
+      cancelStrokeForPinch();
+      return;
+    }
+    if (multiTouch || activePointer !== null) return;
+
+    if (e.pointerType !== 'touch') e.preventDefault();
+    activePointer = e.pointerId;
+    if (e.pointerType !== 'touch') canvas.setPointerCapture(e.pointerId);
+    strokeBackup = dots.slice();
+    pushUndo();
+    strokeUndoPushed = true;
+    drawing = true;
+    lastPoint = canvasPoint(e);
+    paintPoint(lastPoint.x,lastPoint.y);
+    renderAll();
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (multiTouch || pointerIds.size >= 2 || !drawing || e.pointerId !== activePointer) return;
+    if (e.pointerType !== 'touch') e.preventDefault();
+    const p = canvasPoint(e);
+    if (p.x === lastPoint.x && p.y === lastPoint.y) return;
+    paintLine(lastPoint, p);
+    lastPoint = p;
+    renderAll();
+  });
+
+  function endPointer(e) {
+    pointerIds.delete(e.pointerId);
+    if (multiTouch) {
+      if (pointerIds.size === 0) multiTouch = false;
+      return;
+    }
+    if (e.pointerId !== activePointer) return;
+    drawing = false;
+    activePointer = null;
+    lastPoint = null;
+    strokeBackup = null;
+    strokeUndoPushed = false;
+    saveStateSoon();
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-  eraseBtn.addEventListener('click', () => {
-    mode = mode === 'erase' ? 'draw' : 'erase';
-    eraseBtn.classList.toggle('active', mode === 'erase');
-    eraseBtn.textContent = mode === 'erase' ? 'Erase ✓' : 'Erase';
-  });
+  eraseBtn.addEventListener('click', () => setMode('erase'));
+  drawBtn.addEventListener('click', () => setMode('draw'));
 
   undoBtn.addEventListener('click', () => {
     const prev=undoStack.pop();
@@ -517,7 +571,10 @@
   matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', renderCanvas);
 
   // Stop accidental long-press selection and double-tap zoom inside the app while preserving normal scrolling outside the canvas.
-  document.addEventListener('selectstart', e => { if (e.target.closest?.('.app')) e.preventDefault(); });
+  document.addEventListener('selectstart', e => {
+    if (e.target.closest?.('#tweetText')) return;
+    if (e.target.closest?.('.app')) e.preventDefault();
+  });
   let lastTouchEnd=0;
   document.addEventListener('touchend', e => {
     const now=Date.now();

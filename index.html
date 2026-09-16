@@ -260,79 +260,55 @@
   const dotRows = () => charRows * 4;
   const idx = (x, y) => y * dotCols() + x;
 
-  const DEFAULT_HELLO_GLYPHS = {
-    H: [
-      '10001',
-      '10001',
-      '10001',
-      '11111',
-      '10001',
-      '10001',
-      '10001'
-    ],
-    E: [
-      '11111',
-      '10000',
-      '10000',
-      '11110',
-      '10000',
-      '10000',
-      '11111'
-    ],
-    L: [
-      '10000',
-      '10000',
-      '10000',
-      '10000',
-      '10000',
-      '10000',
-      '11111'
-    ],
-    O: [
-      '01110',
-      '10001',
-      '10001',
-      '10001',
-      '10001',
-      '10001',
-      '01110'
-    ]
-  };
-
   function buildDefaultHelloMask() {
-    const text = 'HELLO';
-    const glyphW = 5;
-    const glyphH = 7;
-    const gapUnits = 1;
-    const baseWidth = text.length * glyphW + (text.length - 1) * gapUnits;
-    const base = Array.from({length:glyphH}, () => Array(baseWidth).fill(0));
-
-    let cursor = 0;
-    for (const ch of text) {
-      const glyph = DEFAULT_HELLO_GLYPHS[ch];
-      for (let gy = 0; gy < glyphH; gy++) {
-        for (let gx = 0; gx < glyphW; gx++) {
-          if (glyph[gy][gx] === '1') base[gy][cursor + gx] = 1;
-        }
-      }
-      cursor += glyphW + gapUnits;
-    }
-
     const mask = new Uint8Array(dotCols() * dotRows());
 
-    // Fill almost the entire width, but only use the top five Braille rows.
-    // Leave the sixth row empty so the default sample feels less cramped.
-    const targetWidth = Math.max(baseWidth, dotCols() - 4);
-    const targetHeight = Math.min(dotRows(), 5 * 4);
-    const startX = Math.max(0, Math.floor((dotCols() - targetWidth) / 2));
-    const startY = 0;
-    for (let y = 0; y < targetHeight; y++) {
-      const srcY = Math.min(glyphH - 1, Math.floor(y * glyphH / targetHeight));
-      for (let x = 0; x < targetWidth; x++) {
-        const srcX = Math.min(baseWidth - 1, Math.floor(x * baseWidth / targetWidth));
-        if (base[srcY][srcX]) mask[(startY + y) * dotCols() + startX + x] = 1;
+    // Hand-place HELLO on the actual Braille dot grid instead of resampling a
+    // bitmap. Each glyph is four Braille cells (8 dots) wide with one full
+    // Braille cell (2 dots) between letters. Only the top five Braille rows
+    // (20 dots) are used, leaving the sixth row empty.
+    const glyphW = 8;
+    const glyphH = Math.min(20, dotRows());
+    const gap = 2;
+    const totalWidth = glyphW * 5 + gap * 4;
+    const startX = Math.max(0, Math.floor((dotCols() - totalWidth) / 4) * 2);
+
+    const setRect = (x, y, w, h) => {
+      const x0 = Math.max(0, x), y0 = Math.max(0, y);
+      const x1 = Math.min(dotCols(), x + w), y1 = Math.min(glyphH, y + h);
+      for (let py = y0; py < y1; py++) {
+        for (let px = x0; px < x1; px++) mask[py * dotCols() + px] = 1;
       }
-    }
+    };
+
+    const drawH = x => {
+      setRect(x, 0, 2, glyphH);
+      setRect(x + 6, 0, 2, glyphH);
+      setRect(x, 9, 8, 2);
+    };
+    const drawE = x => {
+      setRect(x, 0, 2, glyphH);
+      setRect(x, 0, 8, 2);
+      setRect(x, 9, 8, 2);
+      setRect(x, 18, 8, 2);
+    };
+    const drawL = x => {
+      setRect(x, 0, 2, glyphH);
+      setRect(x, 18, 8, 2);
+    };
+    const drawO = x => {
+      setRect(x + 2, 0, 4, 2);
+      setRect(x, 2, 2, 16);
+      setRect(x + 6, 2, 2, 16);
+      setRect(x + 2, 18, 4, 2);
+      setRect(x + 1, 1, 1, 2);
+      setRect(x + 6, 1, 1, 2);
+      setRect(x + 1, 17, 1, 2);
+      setRect(x + 6, 17, 1, 2);
+    };
+
+    const xs = Array.from({length:5}, (_, i) => startX + i * (glyphW + gap));
+    drawH(xs[0]); drawE(xs[1]); drawL(xs[2]); drawL(xs[3]); drawO(xs[4]);
     return mask;
   }
 
@@ -350,6 +326,54 @@
   function measureBrailleAdvance() {
     measure.textContent = '⣿'.repeat(100);
     return measure.getBoundingClientRect().width / 100;
+  }
+
+  let brailleDotXRatiosCache = null;
+  function measureBrailleDotXRatios() {
+    if (brailleDotXRatiosCache) return brailleDotXRatiosCache;
+
+    // Measure the two actual dot-column positions inside the browser's Braille
+    // glyph. Adjacent Braille characters have a visibly larger gap than the
+    // two dot columns inside one character; the editor should show that too.
+    try {
+      const probe = document.createElement('canvas');
+      const pctx = probe.getContext('2d', {willReadFrequently:true});
+      const fontSize = 120;
+      const style = getComputedStyle(tweetText);
+      pctx.font = `${style.fontWeight} ${fontSize}px ${style.fontFamily}`;
+      const advance = pctx.measureText('⣿').width;
+      const pad = 24;
+      probe.width = Math.ceil(advance + pad * 2);
+      probe.height = 180;
+      pctx.font = `${style.fontWeight} ${fontSize}px ${style.fontFamily}`;
+      pctx.textBaseline = 'alphabetic';
+      pctx.fillStyle = '#000';
+      pctx.fillText('⣿', pad, 135);
+
+      const data = pctx.getImageData(0, 0, probe.width, probe.height).data;
+      const midpoint = pad + advance / 2;
+      let leftWeight = 0, leftX = 0, rightWeight = 0, rightX = 0;
+      const minX = Math.max(0, Math.floor(pad - 4));
+      const maxX = Math.min(probe.width, Math.ceil(pad + advance + 4));
+      for (let x = minX; x < maxX; x++) {
+        let weight = 0;
+        for (let y = 0; y < probe.height; y++) weight += data[(y * probe.width + x) * 4 + 3];
+        if (!weight) continue;
+        if (x < midpoint) { leftWeight += weight; leftX += x * weight; }
+        else { rightWeight += weight; rightX += x * weight; }
+      }
+      if (leftWeight > 0 && rightWeight > 0 && advance > 0) {
+        const left = (leftX / leftWeight - pad) / advance;
+        const right = (rightX / rightWeight - pad) / advance;
+        if (left > 0 && left < .5 && right > .5 && right < 1) {
+          brailleDotXRatiosCache = [left, right];
+          return brailleDotXRatiosCache;
+        }
+      }
+    } catch {}
+
+    brailleDotXRatiosCache = [.32, .68];
+    return brailleDotXRatiosCache;
   }
 
   function previewLineHeight() {
@@ -371,10 +395,12 @@
     const lineHeight = previewLineHeight();
     const inkHeight = brailleInkHeight();
     const scale = cssWidth / (charCols * advance);
+    const cellWidth = cssWidth / charCols;
     const cellHeight = lineHeight * scale;
     const inkCellHeight = inkHeight * scale;
     const leading = Math.max(0, (cellHeight - inkCellHeight) / 2);
-    return { advance, lineHeight, inkHeight, scale, cellHeight, inkCellHeight, leading };
+    const dotXRatios = measureBrailleDotXRatios();
+    return { advance, lineHeight, inkHeight, scale, cellWidth, cellHeight, inkCellHeight, leading, dotXRatios };
   }
 
   function contentWidthForTarget(width) {
@@ -508,10 +534,16 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssWidth, cssHeight);
 
-    const sx = cssWidth / dotCols();
     const dotStepY = g.inkCellHeight / 4;
-    const r = Math.max(1.0, Math.min(sx, dotStepY) * 0.23);
+    const intraDotX = Math.max(1, (g.dotXRatios[1] - g.dotXRatios[0]) * g.cellWidth);
+    const r = Math.max(1.0, Math.min(intraDotX, dotStepY) * 0.23);
     const dark = matchMedia('(prefers-color-scheme:dark)').matches;
+
+    function dotCenterX(dotX) {
+      const charX = Math.floor(dotX / 2);
+      const within = dotX % 2;
+      return charX * g.cellWidth + g.dotXRatios[within] * g.cellWidth;
+    }
 
     function dotCenterY(dotY) {
       const cy = Math.floor(dotY / 4);
@@ -522,7 +554,7 @@
     ctx.fillStyle = dark ? '#2f3336' : '#cfd9de';
     for (let y = 0; y < dotRows(); y++) {
       for (let x = 0; x < dotCols(); x++) {
-        const px = (x + .5) * sx, py = dotCenterY(y);
+        const px = dotCenterX(x), py = dotCenterY(y);
         ctx.beginPath(); ctx.arc(px, py, Math.max(.72, r * .46), 0, Math.PI * 2); ctx.fill();
       }
     }
@@ -531,7 +563,7 @@
     for (let y = 0; y < dotRows(); y++) {
       for (let x = 0; x < dotCols(); x++) {
         if (!dots[idx(x, y)]) continue;
-        const px = (x + .5) * sx, py = dotCenterY(y);
+        const px = dotCenterX(x), py = dotCenterY(y);
         ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
       }
     }
@@ -559,9 +591,24 @@
 
   function canvasPoint(event) {
     const rect = canvas.getBoundingClientRect();
-    const x = Math.max(0, Math.min(dotCols() - 1, Math.floor((event.clientX - rect.left) / rect.width * dotCols())));
     const g = canvasGeometry(rect.width);
+    const localX = Math.max(0, Math.min(rect.width - .001, event.clientX - rect.left));
     const localY = Math.max(0, Math.min(rect.height - .001, event.clientY - rect.top));
+
+    // Pick the nearest visible Braille dot column. Looking at neighboring cells
+    // matters because the gap between two characters is wider than the gap
+    // between the two dot columns inside a character.
+    const approxChar = Math.floor(localX / g.cellWidth);
+    let x = 0, bestDistance = Infinity;
+    for (let charX = Math.max(0, approxChar - 1); charX <= Math.min(charCols - 1, approxChar + 1); charX++) {
+      for (let within = 0; within < 2; within++) {
+        const candidate = charX * 2 + within;
+        const center = charX * g.cellWidth + g.dotXRatios[within] * g.cellWidth;
+        const distance = Math.abs(localX - center);
+        if (distance < bestDistance) { bestDistance = distance; x = candidate; }
+      }
+    }
+
     const charRow = Math.max(0, Math.min(charRows - 1, Math.floor(localY / g.cellHeight)));
     const withinCell = localY - charRow * g.cellHeight;
     const dotStepY = g.inkCellHeight / 4;
@@ -846,6 +893,7 @@
   restoring=false;
   refreshBrushMenus();
   document.fonts?.ready.then(() => {
+    brailleDotXRatiosCache = null;
     recalcColumns();
     if (!hadSavedState) { applyDefaultHello(); renderAll(); saveStateSoon(); }
     else saveStateSoon();

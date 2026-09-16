@@ -119,7 +119,6 @@
     @media (max-width:430px) {
       .topbar { gap:5px; }
       .title { font-size:16px; }
-      .topbar select { max-width:116px; padding:0 8px; }
     }
     @media (prefers-color-scheme:dark) {
       :root { --bg:#000; --fg:#e7e9ea; --muted:#71767b; --line:#2f3336; --soft:#080808; }
@@ -131,12 +130,6 @@
   <main class="app">
     <header class="topbar">
       <div class="title">X AA Draw</div>
-      <select id="target" aria-label="X表示幅">
-        <option value="390">iPhone 390</option>
-        <option value="393">iPhone 393</option>
-        <option value="430">iPhone 430</option>
-        <option value="598">X Web 598</option>
-      </select>
     </header>
 
     <section class="section">
@@ -217,7 +210,6 @@
   const STORAGE_KEY = 'x-aa-draw:v2';
   const canvas = document.getElementById('drawCanvas');
   const ctx = canvas.getContext('2d');
-  const target = document.getElementById('target');
   const limitMode = document.getElementById('limitMode');
   const tweet = document.getElementById('tweet');
   const tweetText = document.getElementById('tweetText');
@@ -261,7 +253,8 @@
   let saveTimer = 0;
   let restoring = false;
 
-  const getTargetWidth = () => Number(target.value);
+  const TARGET_WIDTH = 360;
+  const getTargetWidth = () => TARGET_WIDTH;
   const getLimit = () => Number(limitMode.value);
   const dotCols = () => charCols * 2;
   const dotRows = () => charRows * 4;
@@ -319,7 +312,6 @@
       const active = [];
       for (let i = 0; i < dots.length; i++) if (dots[i]) active.push(i);
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        target: target.value,
         limit: limitMode.value,
         cols: charCols,
         rows: charRows,
@@ -335,7 +327,6 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return false;
       const s = JSON.parse(raw);
-      if (s.target && [...target.options].some(o => o.value === String(s.target))) target.value = String(s.target);
       if (s.limit && [...limitMode.options].some(o => o.value === String(s.limit))) limitMode.value = String(s.limit);
       const cols = Math.max(4, Number(s.cols) || 4);
       const rows = Math.max(1, Math.min(40, Number(s.rows) || 3));
@@ -753,7 +744,6 @@
     }
   });
 
-  target.addEventListener('change', () => { recalcColumns(); saveStateSoon(); });
   limitMode.addEventListener('change', () => { renderText(); saveStateSoon(); });
 
   window.addEventListener('resize', () => { renderCanvas(); updatePreviewScale(); }, {passive:true});

@@ -9,10 +9,10 @@ A tiny touch-first Unicode Braille AA editor tuned for X/Twitter timeline layout
 - Uses X timeline body typography as the preview baseline: 15px font / 20px line-height.
 - The drawing canvas uses the same measured Braille glyph advance and line-height ratio as the preview, so drawn proportions better match the final post.
 - Calculates Braille columns from the actual rendered glyph advance instead of assuming a fixed-width font.
-- Width presets: iPhone 390 / 393 / 430 and X Web 598.
+- Uses a conservative fixed 360px X timeline width so AA is less likely to wrap on narrower mobile screens.
 - Standard/Premium length modes: 280 / 25,000.
 - Shows an X-style live post preview with reply, repost, like and share actions.
-- Persists drawing, target width and length mode in localStorage.
+- Persists drawing and length mode in localStorage.
 - iOS-oriented interaction: double-tap zoom is suppressed while two-finger pinch zoom remains available; drawing is locked for the full pinch gesture.
 - Copies only the generated AA text.
 

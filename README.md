@@ -15,6 +15,7 @@ A tiny touch-first Unicode Braille AA editor tuned for X/Twitter timeline layout
 - Persists drawing and length mode in localStorage.
 - iOS-oriented interaction: double-tap zoom is suppressed while two-finger pinch zoom remains available; drawing is locked for the full pinch gesture.
 - Copies only the generated AA text.
+- New users start with a centered `HELLO` sample on the 6-row canvas.
 
 - Draw and Erase have independent persisted 1–6 brush-size sliders; drawing tools are on the first row and Undo/Reset are on the second row.
 - Undo/Redo are disabled when their history is unavailable; Reset asks for confirmation.

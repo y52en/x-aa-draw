@@ -260,6 +260,29 @@
   const dotRows = () => charRows * 4;
   const idx = (x, y) => y * dotCols() + x;
 
+  const DEFAULT_HELLO = [
+    'H   H EEEEE L     L      OOO ',
+    'H   H E     L     L     O   O',
+    'H   H E     L     L     O   O',
+    'HHHHH EEEE  L     L     O   O',
+    'H   H E     L     L     O   O',
+    'H   H EEEEE LLLLL LLLLL  OOO '
+  ];
+
+  function applyDefaultHello() {
+    dots.fill(0);
+    const rows = Math.min(DEFAULT_HELLO.length, dotRows());
+    const patternWidth = Math.max(...DEFAULT_HELLO.map(row => row.length));
+    const startX = Math.max(0, Math.floor((dotCols() - patternWidth) / 2));
+    const startY = Math.max(0, Math.floor((dotRows() - rows) / 2));
+    for (let y = 0; y < rows; y++) {
+      const row = DEFAULT_HELLO[y];
+      for (let x = 0; x < row.length && startX + x < dotCols(); x++) {
+        if (row[x] !== ' ') dots[idx(startX + x, startY + y)] = 1;
+      }
+    }
+  }
+
   function showToast(text) {
     clearTimeout(toastTimer);
     toast.textContent = text;
@@ -762,10 +785,17 @@
   }, {passive:false});
 
   restoring=true;
-  loadState();
+  const hadSavedState = loadState();
   restoring=false;
   refreshBrushMenus();
-  document.fonts?.ready.then(() => { recalcColumns(); saveStateSoon(); }).catch(() => { recalcColumns(); });
+  document.fonts?.ready.then(() => {
+    recalcColumns();
+    if (!hadSavedState) { applyDefaultHello(); renderAll(); saveStateSoon(); }
+    else saveStateSoon();
+  }).catch(() => {
+    recalcColumns();
+    if (!hadSavedState) { applyDefaultHello(); renderAll(); saveStateSoon(); }
+  });
   recalcColumns();
 })();
 </script>

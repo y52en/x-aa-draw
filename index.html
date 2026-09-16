@@ -775,63 +775,97 @@
     const value = String(text || '');
     if (!value) return new Uint8Array(dotCols() * dotRows());
 
-    const sampleScale = 10;
-    const dotStepY = sampleScale;
-    const previewDotStepY = Math.max(1, brailleInkHeight() / 4);
-    const cellWidth = Math.max(sampleScale * 2, sampleScale * measureBrailleAdvance() / previewDotStepY);
-    const dotXRatios = measureBrailleDotXRatios();
-    const offscreen = document.createElement('canvas');
-    offscreen.width = Math.ceil(charCols * cellWidth);
-    offscreen.height = dotRows() * dotStepY;
-    const octx = offscreen.getContext('2d', {willReadFrequently:true});
-    if (!octx) return new Uint8Array(dotCols() * dotRows());
-
     const size = Math.max(4, Math.min(64, Number(fontSize) || 14));
     const family = FONT_CONFIG[fontFamily] ? fontFamily : 'Noto Sans JP';
     const weight = normalizeTextWeight(family, fontWeight);
     const quotedFamily = family.includes(' ') ? `"${family.replaceAll('"', '')}"` : family;
-    const fontSpec = `${weight} ${size * dotStepY}px ${quotedFamily}`;
+    const fontSpec = `${weight} ${size}px ${quotedFamily}`;
     try { await document.fonts?.load(fontSpec, value.replace(/\s/g, '').slice(0, 64) || 'A'); } catch {}
 
-    octx.clearRect(0, 0, offscreen.width, offscreen.height);
+    // Work in the same logical coordinate system as the X/Braille preview.
+    // Font Size is therefore a normal CSS px value (e.g. 14 means 14px), not
+    // a count of Braille dot rows. This keeps ordinary Japanese text from
+    // becoming several times larger than the available 27-character width.
+    const advance = Math.max(1, measureBrailleAdvance());
+    const rowHeight = previewLineHeight();
+    const inkHeight = brailleInkHeight();
+    const leading = Math.max(0, (rowHeight - inkHeight) / 2);
+    const dotStepY = inkHeight / 4;
+    const dotXRatios = measureBrailleDotXRatios();
+    const logicalWidth = charCols * advance;
+    const logicalHeight = charRows * rowHeight;
+
+    const renderScale = 4;
+    const offscreen = document.createElement('canvas');
+    offscreen.width = Math.max(1, Math.ceil(logicalWidth * renderScale));
+    offscreen.height = Math.max(1, Math.ceil(logicalHeight * renderScale));
+    const octx = offscreen.getContext('2d', {willReadFrequently:true});
+    if (!octx) return new Uint8Array(dotCols() * dotRows());
+    octx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+    octx.clearRect(0, 0, logicalWidth, logicalHeight);
     octx.fillStyle = '#000';
     octx.textAlign = 'left';
     octx.textBaseline = 'alphabetic';
     octx.font = fontSpec;
 
-    const radius = Math.max(1, Math.floor(dotStepY * .34));
-    const firstDotX = dotXRatios[0] * cellWidth;
-    const inkStartX = Math.max(0, firstDotX - radius);
-    const lineHeight = Math.max(dotStepY, Math.ceil(size * dotStepY * 1.2));
-    const lines = value.replace(/\r\n?/g, '\n').split('\n');
+    // Character-wise wrapping works for both Japanese and Latin text while
+    // preserving explicit newlines. Nothing to the right of the 27-char area
+    // is silently discarded anymore; it continues on the next visual line.
+    const wrappedLines = [];
+    const paragraphs = value.replace(/\r\n?/g, '\n').split('\n');
+    for (const paragraph of paragraphs) {
+      if (paragraph === '') {
+        wrappedLines.push('');
+        continue;
+      }
+      let line = '';
+      for (const ch of Array.from(paragraph)) {
+        const candidate = line + ch;
+        if (line && octx.measureText(candidate).width > logicalWidth) {
+          wrappedLines.push(line);
+          line = ch;
+        } else {
+          line = candidate;
+        }
+      }
+      wrappedLines.push(line);
+    }
 
-    lines.forEach((line, lineIndex) => {
-      if (!line) return;
-      const metrics = octx.measureText(line);
-      const left = Number.isFinite(metrics.actualBoundingBoxLeft) ? metrics.actualBoundingBoxLeft : 0;
-      const ascent = metrics.actualBoundingBoxAscent || size * dotStepY * .8;
-      // Shift the glyph so its actual ink, not its typographic origin, starts
-      // at the first visible Braille dot column.
-      const x = inkStartX - left;
-      const baselineY = lineIndex * lineHeight + ascent;
-      octx.fillText(line, x, baselineY);
-    });
+    const textLineHeight = Math.max(size * 1.2, size + 2);
+    let y = 0;
+    for (const line of wrappedLines) {
+      if (y >= logicalHeight) break;
+      if (line) {
+        const metrics = octx.measureText(line);
+        const left = Number.isFinite(metrics.actualBoundingBoxLeft) ? metrics.actualBoundingBoxLeft : 0;
+        const ascent = metrics.actualBoundingBoxAscent || size * .8;
+        const baseline = y + ascent;
+        if (baseline <= logicalHeight + size) octx.fillText(line, -left, baseline);
+      }
+      y += textLineHeight;
+    }
 
+    // Read pixels in device coordinates because the backing store is scaled.
     const image = octx.getImageData(0, 0, offscreen.width, offscreen.height).data;
+    const sampleRadius = Math.max(1, Math.floor(Math.min(advance * .18, dotStepY * .34) * renderScale));
     const mask = new Uint8Array(dotCols() * dotRows());
-    for (let y = 0; y < dotRows(); y++) {
-      const cy = Math.floor((y + .5) * dotStepY);
-      for (let x = 0; x < dotCols(); x++) {
-        const charX = Math.floor(x / 2);
-        const within = x % 2;
-        const cx = Math.floor(charX * cellWidth + dotXRatios[within] * cellWidth);
+    for (let dotY = 0; dotY < dotRows(); dotY++) {
+      const charY = Math.floor(dotY / 4);
+      const withinY = dotY % 4;
+      const logicalY = charY * rowHeight + leading + (withinY + .5) * dotStepY;
+      const cy = Math.floor(logicalY * renderScale);
+      for (let dotX = 0; dotX < dotCols(); dotX++) {
+        const charX = Math.floor(dotX / 2);
+        const withinX = dotX % 2;
+        const logicalX = charX * advance + dotXRatios[withinX] * advance;
+        const cx = Math.floor(logicalX * renderScale);
         let hit = false;
-        for (let sy = Math.max(0, cy - radius); sy <= Math.min(offscreen.height - 1, cy + radius) && !hit; sy++) {
-          for (let sx = Math.max(0, cx - radius); sx <= Math.min(offscreen.width - 1, cx + radius); sx++) {
-            if (image[(sy * offscreen.width + sx) * 4 + 3] >= 72) { hit = true; break; }
+        for (let sy = Math.max(0, cy - sampleRadius); sy <= Math.min(offscreen.height - 1, cy + sampleRadius) && !hit; sy++) {
+          for (let sx = Math.max(0, cx - sampleRadius); sx <= Math.min(offscreen.width - 1, cx + sampleRadius); sx++) {
+            if (image[(sy * offscreen.width + sx) * 4 + 3] >= 56) { hit = true; break; }
           }
         }
-        if (hit) mask[idx(x, y)] = 1;
+        if (hit) mask[idx(dotX, dotY)] = 1;
       }
     }
     return compactMaskToTopLeft(mask);

@@ -264,13 +264,15 @@
     const mask = new Uint8Array(dotCols() * dotRows());
 
     // Hand-place HELLO on the actual Braille dot grid instead of resampling a
-    // bitmap. Each glyph is four Braille cells (8 dots) wide with one full
-    // Braille cell (2 dots) between letters. Only the top five Braille rows
-    // (20 dots) are used, leaving the sixth row empty.
-    const glyphW = 8;
+    // bitmap. H is deliberately wider so its three-dot stems still leave a
+    // four-dot opening; the other glyphs stay four Braille cells (8 dots)
+    // wide. Letters are separated by one Braille cell (2 dots). Only the top
+    // five Braille rows (20 dots) are used, leaving the sixth row empty.
+    const regularW = 8;
+    const hWidth = 10;
     const glyphH = Math.min(20, dotRows());
     const gap = 2;
-    const totalWidth = glyphW * 5 + gap * 4;
+    const totalWidth = hWidth + regularW * 4 + gap * 4;
     const startX = Math.max(0, Math.floor((dotCols() - totalWidth) / 4) * 2);
 
     const setRect = (x, y, w, h) => {
@@ -284,33 +286,37 @@
     const stroke = 3;
     const drawH = x => {
       setRect(x, 0, stroke, glyphH);
-      setRect(x + glyphW - stroke, 0, stroke, glyphH);
-      setRect(x, 8, glyphW, stroke);
+      setRect(x + hWidth - stroke, 0, stroke, glyphH);
+      setRect(x, 8, hWidth, stroke);
     };
     const drawE = x => {
       setRect(x, 0, stroke, glyphH);
-      setRect(x, 0, glyphW, stroke);
-      setRect(x, 8, glyphW, stroke);
-      setRect(x, glyphH - stroke, glyphW, stroke);
+      setRect(x, 0, regularW, stroke);
+      setRect(x, 8, regularW, stroke);
+      setRect(x, glyphH - stroke, regularW, stroke);
     };
     const drawL = x => {
       setRect(x, 0, stroke, glyphH);
-      setRect(x, glyphH - stroke, glyphW, stroke);
+      setRect(x, glyphH - stroke, regularW, stroke);
     };
     const drawO = x => {
       // Three-dot stroke with stepped corners for a rounded O.
       setRect(x + 2, 0, 4, 1);
       setRect(x + 1, 1, 6, 1);
-      setRect(x, 2, glyphW, 1);
+      setRect(x, 2, regularW, 1);
       setRect(x, 3, stroke, glyphH - 6);
-      setRect(x + glyphW - stroke, 3, stroke, glyphH - 6);
-      setRect(x, glyphH - 3, glyphW, 1);
+      setRect(x + regularW - stroke, 3, stroke, glyphH - 6);
+      setRect(x, glyphH - 3, regularW, 1);
       setRect(x + 1, glyphH - 2, 6, 1);
       setRect(x + 2, glyphH - 1, 4, 1);
     };
 
-    const xs = Array.from({length:5}, (_, i) => startX + i * (glyphW + gap));
-    drawH(xs[0]); drawE(xs[1]); drawL(xs[2]); drawL(xs[3]); drawO(xs[4]);
+    const hX = startX;
+    const eX = hX + hWidth + gap;
+    const l1X = eX + regularW + gap;
+    const l2X = l1X + regularW + gap;
+    const oX = l2X + regularW + gap;
+    drawH(hX); drawE(eX); drawL(l1X); drawL(l2X); drawO(oX);
     return mask;
   }
 

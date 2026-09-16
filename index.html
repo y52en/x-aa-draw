@@ -807,27 +807,14 @@
     if (!measureCtx) return {mask:new Uint8Array(dotCols() * charRows * 4), rows:charRows};
     measureCtx.font = fontSpec;
 
-    // Wrap without changing the requested font size. Explicit newlines remain
-    // explicit; overlong lines continue on the next 27-character canvas row.
-    const wrappedLines = [];
-    for (const paragraph of value.replace(/\r\n?/g, '\n').split('\n')) {
-      if (paragraph === '') { wrappedLines.push(''); continue; }
-      let line = '';
-      for (const ch of Array.from(paragraph)) {
-        const candidate = line + ch;
-        if (line && measureCtx.measureText(candidate).width > availableWidth) {
-          wrappedLines.push(line);
-          line = ch;
-        } else {
-          line = candidate;
-        }
-      }
-      wrappedLines.push(line);
-    }
+    // Preserve only explicit line breaks from the input. Long lines are not
+    // auto-wrapped; anything beyond the fixed 27-character canvas width is
+    // clipped on the right instead of being moved to another row.
+    const lines = value.replace(/\r\n?/g, '\n').split('\n');
 
     const lineHeight = Math.max(dotStepY, Math.ceil(size * dotStepY * 1.2));
     const fontHeight = size * dotStepY;
-    const offscreenHeight = Math.max(dotStepY * 4, Math.ceil((Math.max(1, wrappedLines.length) - 1) * lineHeight + fontHeight * 1.25));
+    const offscreenHeight = Math.max(dotStepY * 4, Math.ceil((Math.max(1, lines.length) - 1) * lineHeight + fontHeight * 1.25));
     const offscreen = document.createElement('canvas');
     offscreen.width = Math.ceil(availableWidth);
     offscreen.height = offscreenHeight;
@@ -839,7 +826,7 @@
     octx.textBaseline = 'alphabetic';
     octx.font = fontSpec;
 
-    wrappedLines.forEach((line, lineIndex) => {
+    lines.forEach((line, lineIndex) => {
       if (!line) return;
       const metrics = octx.measureText(line);
       const left = Number.isFinite(metrics.actualBoundingBoxLeft) ? metrics.actualBoundingBoxLeft : 0;

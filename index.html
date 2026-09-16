@@ -493,11 +493,14 @@
 
   function paintPoint(x, y) {
     const size = mode === 'draw' ? drawSize : eraseSize;
-    const radius = Math.max(.5, size - .5);
     const value = mode === 'draw' ? 1 : 0;
-    for (let oy = -size + 1; oy <= size - 1; oy++) {
-      for (let ox = -size + 1; ox <= size - 1; ox++) {
-        if (Math.hypot(ox, oy) > radius) continue;
+
+    // Size is the brush diameter: 1 => 1x1, 2 => 2x2, 3 => 3x3, etc.
+    // This keeps the visual thickness close to the number shown in the picker.
+    const start = -Math.floor((size - 1) / 2);
+    const end = start + size - 1;
+    for (let oy = start; oy <= end; oy++) {
+      for (let ox = start; ox <= end; ox++) {
         const px = x + ox, py = y + oy;
         if (px < 0 || py < 0 || px >= dotCols() || py >= dotRows()) continue;
         dots[idx(px, py)] = value;

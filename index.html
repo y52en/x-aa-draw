@@ -299,40 +299,45 @@
     ]
   };
 
-  function applyDefaultHello() {
-    dots.fill(0);
+  function buildDefaultHelloMask() {
     const text = 'HELLO';
     const glyphW = 5;
     const glyphH = 7;
     const gapUnits = 1;
     const baseWidth = text.length * glyphW + (text.length - 1) * gapUnits;
+    const base = Array.from({length:glyphH}, () => Array(baseWidth).fill(0));
 
-    // Scale the 5x7 block font into a wide banner-like HELLO.
-    // Keep vertical scale at or below horizontal scale so letters do not look narrow/tall.
-    const scaleX = Math.max(1, Math.floor(dotCols() / baseWidth));
-    const scaleY = Math.max(1, Math.min(scaleX, Math.floor(dotRows() / glyphH)));
-    const usedWidth = baseWidth * scaleX;
-    const usedHeight = glyphH * scaleY;
-    const startX = Math.max(0, Math.floor((dotCols() - usedWidth) / 2));
-    const startY = Math.max(0, Math.floor((dotRows() - usedHeight) / 2));
-
-    let cursorX = startX;
+    let cursor = 0;
     for (const ch of text) {
       const glyph = DEFAULT_HELLO_GLYPHS[ch];
       for (let gy = 0; gy < glyphH; gy++) {
         for (let gx = 0; gx < glyphW; gx++) {
-          if (glyph[gy][gx] !== '1') continue;
-          for (let sy = 0; sy < scaleY; sy++) {
-            for (let sx = 0; sx < scaleX; sx++) {
-              const x = cursorX + gx * scaleX + sx;
-              const y = startY + gy * scaleY + sy;
-              if (x >= 0 && y >= 0 && x < dotCols() && y < dotRows()) dots[idx(x, y)] = 1;
-            }
-          }
+          if (glyph[gy][gx] === '1') base[gy][cursor + gx] = 1;
         }
       }
-      cursorX += (glyphW + gapUnits) * scaleX;
+      cursor += glyphW + gapUnits;
     }
+
+    const mask = new Uint8Array(dotCols() * dotRows());
+
+    // Fill almost the entire default canvas while keeping the original tall,
+    // bold height. Stretch only the horizontal dimension to make HELLO wider.
+    const targetWidth = Math.max(baseWidth, dotCols() - 4);
+    const targetHeight = Math.min(dotRows(), Math.max(glyphH, 21));
+    const startX = Math.max(0, Math.floor((dotCols() - targetWidth) / 2));
+    const startY = Math.max(0, Math.floor((dotRows() - targetHeight) / 2));
+    for (let y = 0; y < targetHeight; y++) {
+      const srcY = Math.min(glyphH - 1, Math.floor(y * glyphH / targetHeight));
+      for (let x = 0; x < targetWidth; x++) {
+        const srcX = Math.min(baseWidth - 1, Math.floor(x * baseWidth / targetWidth));
+        if (base[srcY][srcX]) mask[(startY + y) * dotCols() + startX + x] = 1;
+      }
+    }
+    return mask;
+  }
+
+  function applyDefaultHello() {
+    dots = buildDefaultHelloMask();
   }
 
   function showToast(text) {

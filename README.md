@@ -16,7 +16,7 @@ A tiny touch-first Unicode Braille AA editor tuned for X/Twitter timeline layout
 - iOS-oriented interaction: no button press scaling, no long-press text selection, and touch-action rules to avoid accidental zooming while drawing.
 - Copies only the generated AA text.
 
-- Draw and Erase have independent 1–6 dot brush sizes, persisted locally.
+- Draw and Erase have independent persisted 1–6 brush-size sliders; drawing tools are on the first row and Undo/Reset are on the second row.
 - Undo is disabled when no history is available; Reset asks for confirmation.
 - Canvas row count can be entered directly or changed with +/- controls.
 - Premium/Standard mode is switched from the preview area and updates the preview state/counter.

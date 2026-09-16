@@ -320,12 +320,12 @@
 
     const mask = new Uint8Array(dotCols() * dotRows());
 
-    // Fill almost the entire default canvas while keeping the original tall,
-    // bold height. Stretch only the horizontal dimension to make HELLO wider.
+    // Fill almost the entire width, but only use the top five Braille rows.
+    // Leave the sixth row empty so the default sample feels less cramped.
     const targetWidth = Math.max(baseWidth, dotCols() - 4);
-    const targetHeight = Math.min(dotRows(), Math.max(glyphH, 21));
+    const targetHeight = Math.min(dotRows(), 5 * 4);
     const startX = Math.max(0, Math.floor((dotCols() - targetWidth) / 2));
-    const startY = Math.max(0, Math.floor((dotRows() - targetHeight) / 2));
+    const startY = 0;
     for (let y = 0; y < targetHeight; y++) {
       const srcY = Math.min(glyphH - 1, Math.floor(y * glyphH / targetHeight));
       for (let x = 0; x < targetWidth; x++) {

@@ -160,7 +160,7 @@
       </div>
       <div class="size-controls" aria-label="キャンバス行数">
         <button id="rowMinus" type="button" aria-label="1行減らす">−</button>
-        <input id="rowCount" class="row-input direct-input" type="number" min="1" max="40" step="1" value="3" inputmode="numeric" aria-label="キャンバス行数">
+        <input id="rowCount" class="row-input direct-input" type="number" min="1" max="40" step="1" value="6" inputmode="numeric" aria-label="キャンバス行数">
         <button id="rowPlus" type="button" aria-label="1行増やす">＋</button>
       </div>
     </section>
@@ -237,7 +237,7 @@
   let drawSize = 1;
   let eraseSize = 1;
   let charCols = 1;
-  let charRows = 3;
+  let charRows = 6;
   let dots = new Uint8Array(2 * 4 * charRows);
   let drawing = false;
   let activePointer = null;
@@ -329,7 +329,7 @@
       const s = JSON.parse(raw);
       if (s.limit && [...limitMode.options].some(o => o.value === String(s.limit))) limitMode.value = String(s.limit);
       const cols = Math.max(4, Number(s.cols) || 4);
-      const rows = Math.max(1, Math.min(40, Number(s.rows) || 3));
+      const rows = Math.max(1, Math.min(40, Number(s.rows) || 6));
       drawSize = Math.max(1, Math.min(6, Number(s.drawSize) || 1));
       eraseSize = Math.max(1, Math.min(6, Number(s.eraseSize) || 1));
       drawSizeValue.textContent = String(drawSize);

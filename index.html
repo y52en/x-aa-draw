@@ -102,6 +102,8 @@
     .action { width:28px; height:28px; display:grid; place-items:center; }
     .action svg { width:18px; height:18px; display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 
+    .copy-row { margin-top:10px; }
+    .copy-row #copyBtn { width:100%; min-height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; gap:7px; }
     .privacy-link { display:block; width:max-content; margin:12px auto 0; color:var(--muted); font-size:12px; text-decoration:none; }
     .privacy-link:hover { text-decoration:underline; }
     .toast {
@@ -198,10 +200,10 @@
           </div>
         </article>
       </div>
-      <div class="toolbar" style="padding-top:10px;padding-bottom:0">
+      <div class="copy-row">
         <button id="copyBtn" class="primary" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span>Copy AA</span></button>
       </div>
-      <a class="privacy-link" href="privacy.html">Privacy</a>
+      <a class="privacy-link" href="privacy.html">プライバシーポリシー</a>
     </section>
   </main>
 

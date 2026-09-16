@@ -236,9 +236,10 @@
   let mode = 'draw';
   let drawSize = 1;
   let eraseSize = 1;
-  let charCols = 1;
+  const FIXED_CHAR_COLS = 27;
+  let charCols = FIXED_CHAR_COLS;
   let charRows = 6;
-  let dots = new Uint8Array(2 * 4 * charRows);
+  let dots = new Uint8Array(charCols * 2 * 4 * charRows);
   let drawing = false;
   let activePointer = null;
   let lastPoint = null;
@@ -411,10 +412,6 @@
     return { advance, lineHeight, inkHeight, scale, cellWidth, cellHeight, inkCellHeight, leading, dotXRatios };
   }
 
-  function contentWidthForTarget(width) {
-    return width - 16 - 40 - 8 - 16;
-  }
-
   function saveStateSoon() {
     if (restoring) return;
     clearTimeout(saveTimer);
@@ -442,22 +439,34 @@
       if (!raw) return false;
       const s = JSON.parse(raw);
       if (s.limit && [...limitMode.options].some(o => o.value === String(s.limit))) limitMode.value = String(s.limit);
-      const cols = Math.max(4, Number(s.cols) || 4);
+      const savedCols = Math.max(4, Number(s.cols) || FIXED_CHAR_COLS);
       const rows = Math.max(1, Math.min(40, Number(s.rows) || 6));
       drawSize = Math.max(1, Math.min(6, Number(s.drawSize) || 1));
       eraseSize = Math.max(1, Math.min(6, Number(s.eraseSize) || 1));
       drawSizeValue.textContent = String(drawSize);
       eraseSizeValue.textContent = String(eraseSize);
-      charCols = cols;
+      charCols = FIXED_CHAR_COLS;
       charRows = rows;
       dots = new Uint8Array(dotCols() * dotRows());
-      if (Array.isArray(s.active)) for (const i of s.active) if (Number.isInteger(i) && i >= 0 && i < dots.length) dots[i] = 1;
+
+      // Saved states may have been created before columns were fixed at 27.
+      // Convert old linear indices through x/y coordinates so the drawing is
+      // preserved instead of being shifted when loaded on another device.
+      const savedDotCols = savedCols * 2;
+      if (Array.isArray(s.active)) {
+        for (const i of s.active) {
+          if (!Number.isInteger(i) || i < 0) continue;
+          const x = i % savedDotCols;
+          const y = Math.floor(i / savedDotCols);
+          if (x < dotCols() && y < dotRows()) dots[idx(x, y)] = 1;
+        }
+      }
       return true;
     } catch { return false; }
   }
 
   function resizeGrid(newCols, newRows, preserve = true) {
-    newCols = Math.max(4, newCols | 0);
+    newCols = FIXED_CHAR_COLS;
     newRows = Math.max(1, Math.min(40, newRows | 0));
     const oldCols = charCols;
     const oldRows = charRows;
@@ -482,10 +491,7 @@
   function recalcColumns() {
     const targetWidth = getTargetWidth();
     tweet.style.width = `${targetWidth}px`;
-    const advance = measureBrailleAdvance();
-    const contentWidth = contentWidthForTarget(targetWidth);
-    const cols = Math.max(4, Math.floor((contentWidth + 0.01) / advance));
-    resizeGrid(cols, charRows, true);
+    if (charCols !== FIXED_CHAR_COLS) resizeGrid(FIXED_CHAR_COLS, charRows, true);
     updatePreviewScale();
   }
 

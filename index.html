@@ -49,13 +49,18 @@
     .toolbar button { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
     .tool-rows { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
     .tool-row { display:flex; align-items:center; gap:8px; min-width:0; }
-    .tool-row.secondary { padding-left:0; width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .tool-row.primary-tools, .tool-row.secondary {
+      width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;
+    }
     .button-icon { width:16px; height:16px; flex:0 0 16px; display:block; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
     .primary-tools { overflow:visible; }
-    .primary-tools > .tool-button-wrap, .primary-tools > #textBtn { flex:1 1 0; min-width:0; }
+    .primary-tools > .tool-button-wrap, .primary-tools > #textBtn { min-width:0; }
     #textBtn { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
     .tool-button-wrap { position:relative; flex:1 1 0; min-width:0; }
     .tool-button-wrap > button { width:100%; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .primary-tools > .tool-button-wrap > button, .primary-tools > #textBtn, .tool-row.secondary > button {
+      width:100%; height:36px; min-height:36px; padding:0 11px;
+    }
     .tool-size-badge { min-width:18px; height:18px; padding:0 5px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; background:var(--soft); color:var(--muted); font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
     button.active .tool-size-badge { background:color-mix(in srgb,var(--blue) 14%,var(--bg)); color:var(--blue); }
     .brush-menu { position:absolute; top:calc(100% + 6px); left:0; z-index:25; width:142px; padding:7px; display:none; grid-template-columns:repeat(3,1fr); gap:5px; border:1px solid var(--line); border-radius:12px; background:var(--bg); box-shadow:0 6px 24px rgba(0,0,0,.16); }
@@ -63,7 +68,7 @@
     .brush-menu.open { display:grid; }
     .brush-menu button { width:38px; min-width:38px; min-height:34px; padding:0; border-radius:9px; font-size:14px; font-variant-numeric:tabular-nums; }
     .brush-menu button.selected { border-color:var(--blue); color:var(--blue); background:color-mix(in srgb,var(--blue) 8%,var(--bg)); font-weight:700; }
-    .tool-row.secondary button { width:100%; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .tool-row.secondary button { min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
     .text-panel { display:none; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
     .text-panel.open { display:grid; }
     .text-panel .text-value, .text-panel .font-field, .text-live-preview, .text-panel-actions { grid-column:1 / -1; }

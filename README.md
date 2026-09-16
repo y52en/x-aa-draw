@@ -36,3 +36,16 @@ No third-party runtime dependencies are required.
 - One finger draws; when a second touch joins, the in-progress stroke is rolled back and the browser handles pinch zoom.
 - Draw and Erase are explicit modes.
 - X preview body text remains selectable/copyable while editor chrome stays non-selectable.
+
+## Analytics
+
+`analytics-config.js` contains the analytics project IDs. Both integrations stay completely inactive while their IDs are blank.
+
+```js
+window.XAAD_ANALYTICS = Object.freeze({
+  gaMeasurementId: 'G-XXXXXXXXXX',
+  clarityProjectId: 'xxxxxxxxxx'
+});
+```
+
+The canvas and generated AA preview text are explicitly masked from Microsoft Clarity using `data-clarity-mask="true"`. The privacy policy is available at `/privacy.html`.

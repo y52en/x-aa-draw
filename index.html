@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <title>X AA Draw</title>
+  <script src="analytics-config.js"></script>
+  <script defer src="analytics.js"></script>
   <style>
     :root {
       color-scheme: light dark;
@@ -44,7 +46,7 @@
     .toolbar button { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
     .tool-rows { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
     .tool-row { display:flex; align-items:center; gap:8px; min-width:0; }
-    .tool-row.secondary { padding-left:0; }
+    .tool-row.secondary { padding-left:0; width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
     .button-icon { width:16px; height:16px; flex:0 0 16px; display:block; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
     .primary-tools { overflow:visible; }
     .tool-button-wrap { position:relative; flex:1 1 0; min-width:0; }
@@ -56,8 +58,8 @@
     .brush-menu.open { display:grid; }
     .brush-menu button { width:38px; min-width:38px; min-height:34px; padding:0; border-radius:9px; font-size:14px; font-variant-numeric:tabular-nums; }
     .brush-menu button.selected { border-color:var(--blue); color:var(--blue); background:color-mix(in srgb,var(--blue) 8%,var(--bg)); font-weight:700; }
-    .tool-row.secondary button { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
-    .meta { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--muted); margin-bottom:8px; }
+    .tool-row.secondary button { width:100%; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .meta { font-size:13px; color:var(--muted); margin-bottom:8px; }
 
     .draw-wrap { width:100%; background:var(--soft); border:1px solid var(--line); border-radius:0; overflow:hidden; touch-action:pinch-zoom; }
     #drawCanvas { display:block; width:100%; height:auto; touch-action:pinch-zoom; cursor:crosshair; }
@@ -100,7 +102,8 @@
     .action { width:28px; height:28px; display:grid; place-items:center; }
     .action svg { width:18px; height:18px; display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 
-    .footer-note { color:var(--muted); font-size:12px; line-height:16px; margin-top:8px; }
+    .privacy-link { display:block; width:max-content; margin:12px auto 0; color:var(--muted); font-size:12px; text-decoration:none; }
+    .privacy-link:hover { text-decoration:underline; }
     .toast {
       position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%);
       background:#0f1419; color:white; border-radius:999px; padding:9px 14px; font-size:13px; opacity:0;
@@ -156,11 +159,8 @@
           <button id="clearBtn" class="danger" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Reset</span></button>
         </div>
       </div>
-      <div class="meta">
-        <span id="gridMeta">—</span>
-        <span>1本指で描画 · 2本指でズーム</span>
-      </div>
-      <div class="draw-wrap">
+      <div class="meta"><span id="gridMeta">—</span></div>
+      <div class="draw-wrap" data-clarity-mask="true">
         <canvas id="drawCanvas" aria-label="Braille AA drawing canvas"></canvas>
       </div>
       <div class="size-controls" aria-label="キャンバス行数">
@@ -187,10 +187,10 @@
             <div class="avatar">A</div>
             <div class="tweet-content">
               <div class="tweet-head"><span class="name">AA Preview</span><span id="premiumBadge" class="premium-badge" aria-label="Premium"><svg viewBox="0 0 22 22"><path d="M20.4 11c0 1.2-1.5 2-1.9 3-.4 1 .1 2.6-.7 3.4-.8.8-2.4.3-3.4.7-1 .4-1.8 1.9-3 1.9s-2-1.5-3-1.9c-1-.4-2.6.1-3.4-.7-.8-.8-.3-2.4-.7-3.4-.4-1-1.9-1.8-1.9-3s1.5-2 1.9-3c.4-1-.1-2.6.7-3.4.8-.8 2.4-.3 3.4-.7 1-.4 1.8-1.9 3-1.9s2 1.5 3 1.9c1 .4 2.6-.1 3.4.7.8.8.3 2.4.7 3.4.4 1 1.9 1.8 1.9 3Z"/><path d="m7.7 11 2.2 2.2 4.7-5" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="handle">@preview · now</span></div>
-              <div id="tweetText">⠀</div>
+              <div id="tweetText" data-clarity-mask="true">⠀</div>
               <div class="tweet-actions" aria-hidden="true">
                 <span class="action" title="Reply"><svg viewBox="0 0 24 24"><path d="M20.5 11.5c0 4.7-4.2 8.5-9.3 8.5-1.2 0-2.4-.2-3.4-.6L3.5 21l1.2-3.7A8 8 0 0 1 2 11.5C2 6.8 6.2 3 11.2 3s9.3 3.8 9.3 8.5Z"/></svg></span>
-                <span class="action" title="Repost"><svg viewBox="0 0 24 24"><path d="m7 7 3-3 3 3M10 4v11a3 3 0 0 0 3 3h4"/><path d="m17 17-3 3-3-3M14 20V9a3 3 0 0 0-3-3H7"/></svg></span>
+                <span class="action" title="Repost"><svg viewBox="0 0 24 24"><path d="M5 8h11.5M14 5.5 16.5 8 14 10.5"/><path d="M19 16H7.5M10 13.5 7.5 16l2.5 2.5"/></svg></span>
                 <span class="action" title="Like"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></span>
                 <span class="action" title="Share"><svg viewBox="0 0 24 24"><path d="M12 16V3m0 0L8 7m4-4 4 4"/><path d="M5 11v8h14v-8"/></svg></span>
               </div>
@@ -201,7 +201,7 @@
       <div class="toolbar" style="padding-top:10px;padding-bottom:0">
         <button id="copyBtn" class="primary" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span>Copy AA</span></button>
       </div>
-      <div class="footer-note">描画面の縦横比もX本文の実測Braille文字幅と20px行高から算出します。内容・端末幅・文字数モードはこの端末に自動保存されます。</div>
+      <a class="privacy-link" href="privacy.html">Privacy</a>
     </section>
   </main>
 
@@ -477,6 +477,7 @@
     rowPlus.disabled = charRows >= 40;
     undoBtn.disabled = undoStack.length === 0;
     redoBtn.disabled = redoStack.length === 0;
+    clearBtn.disabled = !dots.some(Boolean);
     premiumBadge.classList.toggle('show', getLimit() > 280);
     requestAnimationFrame(updatePreviewScale);
   }

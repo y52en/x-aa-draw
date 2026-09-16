@@ -49,6 +49,8 @@
     .tool-row.secondary { padding-left:0; width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
     .button-icon { width:16px; height:16px; flex:0 0 16px; display:block; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
     .primary-tools { overflow:visible; }
+    .primary-tools > .tool-button-wrap, .primary-tools > #textBtn { flex:1 1 0; min-width:0; }
+    #textBtn { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
     .tool-button-wrap { position:relative; flex:1 1 0; min-width:0; }
     .tool-button-wrap > button { width:100%; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
     .tool-size-badge { min-width:18px; height:18px; padding:0 5px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; background:var(--soft); color:var(--muted); font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
@@ -59,6 +61,14 @@
     .brush-menu button { width:38px; min-width:38px; min-height:34px; padding:0; border-radius:9px; font-size:14px; font-variant-numeric:tabular-nums; }
     .brush-menu button.selected { border-color:var(--blue); color:var(--blue); background:color-mix(in srgb,var(--blue) 8%,var(--bg)); font-weight:700; }
     .tool-row.secondary button { width:100%; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .text-panel { display:none; grid-template-columns:minmax(0,1fr) minmax(82px,.55fr); gap:8px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
+    .text-panel.open { display:grid; }
+    .text-panel .text-value { grid-column:1 / -1; }
+    .text-field { min-width:0; display:flex; flex-direction:column; gap:4px; }
+    .text-field > span { color:var(--muted); font-size:11px; font-weight:600; }
+    .text-input { width:100%; min-width:0; height:38px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:var(--bg); color:var(--fg); font-size:16px; }
+    .text-panel-actions { grid-column:1 / -1; display:flex; justify-content:flex-end; }
+    .text-panel-actions button { min-width:96px; border-radius:9px; }
     .meta { font-size:13px; color:var(--muted); margin-bottom:8px; }
 
     .draw-wrap { width:100%; background:var(--soft); border:1px solid var(--line); border-radius:0; overflow:hidden; touch-action:pinch-zoom; }
@@ -147,6 +157,14 @@
               <button type="button" data-size="1">1</button><button type="button" data-size="2">2</button><button type="button" data-size="3">3</button><button type="button" data-size="4">4</button><button type="button" data-size="5">5</button><button type="button" data-size="6">6</button>
             </div>
           </div>
+          <button id="textBtn" type="button" aria-expanded="false" aria-controls="textPanel"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14M8 19h8"/></svg><span>Text</span></button>
+        </div>
+        <div id="textPanel" class="text-panel" aria-hidden="true">
+          <label class="text-field text-value"><span>Text</span><input id="textValue" class="text-input direct-input" type="text" autocomplete="off" placeholder="Text to add"></label>
+          <label class="text-field"><span>Font</span><input id="textFont" class="text-input direct-input" type="text" list="textFontList" value="Arial" autocomplete="off"></label>
+          <datalist id="textFontList"><option value="Arial"><option value="Helvetica"><option value="Verdana"><option value="Georgia"><option value="Times New Roman"><option value="Courier New"><option value="Hiragino Sans"><option value="Yu Gothic"><option value="Noto Sans JP"><option value="monospace"><option value="sans-serif"><option value="serif"></datalist>
+          <label class="text-field"><span>Size</span><input id="textSize" class="text-input direct-input" type="number" min="4" max="64" step="1" value="14" inputmode="numeric"></label>
+          <div class="text-panel-actions"><button id="textInsertBtn" class="primary" type="button">Add text</button></div>
         </div>
         <div class="tool-row secondary">
           <button id="undoBtn" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M5 12h8a6 6 0 0 1 6 6"/></svg><span>Undo</span></button>
@@ -154,7 +172,7 @@
           <button id="clearBtn" class="danger" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Reset</span></button>
         </div>
       </div>
-      <div class="meta"><span id="gridMeta">—</span></div>
+      <div class="meta"><span id="gridMeta">27 chars × 6 rows</span></div>
       <div class="draw-wrap" data-clarity-mask="true">
         <canvas id="drawCanvas" aria-label="Braille AA drawing canvas"></canvas>
       </div>
@@ -219,6 +237,12 @@
   const counter = document.getElementById('counter');
   const eraseBtn = document.getElementById('eraseBtn');
   const drawBtn = document.getElementById('drawBtn');
+  const textBtn = document.getElementById('textBtn');
+  const textPanel = document.getElementById('textPanel');
+  const textValue = document.getElementById('textValue');
+  const textFont = document.getElementById('textFont');
+  const textSize = document.getElementById('textSize');
+  const textInsertBtn = document.getElementById('textInsertBtn');
   const drawSizeValue = document.getElementById('drawSizeValue');
   const eraseSizeValue = document.getElementById('eraseSizeValue');
   const drawSizeMenu = document.getElementById('drawSizeMenu');
@@ -428,6 +452,8 @@
         rows: charRows,
         drawSize,
         eraseSize,
+        textFont: textFont.value,
+        textSize: Number(textSize.value),
         active
       }));
     } catch {}
@@ -443,6 +469,8 @@
       const rows = Math.max(1, Math.min(40, Number(s.rows) || 6));
       drawSize = Math.max(1, Math.min(6, Number(s.drawSize) || 1));
       eraseSize = Math.max(1, Math.min(6, Number(s.eraseSize) || 1));
+      if (typeof s.textFont === 'string' && s.textFont.trim()) textFont.value = s.textFont.trim().slice(0, 120);
+      textSize.value = String(Math.max(4, Math.min(64, Number(s.textSize) || 14)));
       drawSizeValue.textContent = String(drawSize);
       eraseSizeValue.textContent = String(eraseSize);
       charCols = FIXED_CHAR_COLS;
@@ -661,6 +689,65 @@
     }
   }
 
+  function rasterizeTextIntoDots(text, fontFamily, fontSize) {
+    const value = String(text || '');
+    if (!value) return false;
+
+    // Render at high resolution, then sample the center area of each Braille
+    // dot cell. Font size is expressed in dot-row units, so it remains stable
+    // regardless of the device's CSS pixel size.
+    const sampleScale = 10;
+    const dotStepY = sampleScale;
+    const previewDotStepY = Math.max(1, brailleInkHeight() / 4);
+    const cellWidth = Math.max(sampleScale * 2, sampleScale * measureBrailleAdvance() / previewDotStepY);
+    const dotXRatios = measureBrailleDotXRatios();
+    const offscreen = document.createElement('canvas');
+    offscreen.width = Math.ceil(charCols * cellWidth);
+    offscreen.height = dotRows() * dotStepY;
+    const octx = offscreen.getContext('2d', {willReadFrequently:true});
+    if (!octx) return false;
+
+    const size = Math.max(4, Math.min(64, Number(fontSize) || 14));
+    const family = String(fontFamily || '').trim() || 'sans-serif';
+    octx.clearRect(0, 0, offscreen.width, offscreen.height);
+    octx.fillStyle = '#000';
+    octx.textAlign = 'center';
+    octx.textBaseline = 'middle';
+    octx.font = `${size * dotStepY}px ${family}`;
+    octx.fillText(value, offscreen.width / 2, offscreen.height / 2);
+
+    const image = octx.getImageData(0, 0, offscreen.width, offscreen.height).data;
+    const radius = Math.max(1, Math.floor(dotStepY * .34));
+    const next = dots.slice();
+    let changed = false;
+
+    for (let y = 0; y < dotRows(); y++) {
+      const cy = Math.floor((y + .5) * dotStepY);
+      for (let x = 0; x < dotCols(); x++) {
+        const charX = Math.floor(x / 2);
+        const within = x % 2;
+        const cx = Math.floor(charX * cellWidth + dotXRatios[within] * cellWidth);
+        let hit = false;
+        for (let sy = Math.max(0, cy - radius); sy <= Math.min(offscreen.height - 1, cy + radius) && !hit; sy++) {
+          for (let sx = Math.max(0, cx - radius); sx <= Math.min(offscreen.width - 1, cx + radius); sx++) {
+            if (image[(sy * offscreen.width + sx) * 4 + 3] >= 72) { hit = true; break; }
+          }
+        }
+        if (hit && !next[idx(x, y)]) {
+          next[idx(x, y)] = 1;
+          changed = true;
+        }
+      }
+    }
+
+    if (!changed) return false;
+    pushUndo();
+    dots = next;
+    renderAll();
+    saveStateSoon();
+    return true;
+  }
+
   function pushUndo() {
     undoStack.push(dots.slice());
     if (undoStack.length > 30) undoStack.shift();
@@ -785,6 +872,17 @@
   }, {passive:true});
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
+  function setTextPanelOpen(open) {
+    textPanel.classList.toggle('open', open);
+    textPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    textBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    textBtn.classList.toggle('active', open);
+    if (open) {
+      closeBrushMenus();
+      requestAnimationFrame(() => textValue.focus({preventScroll:true}));
+    }
+  }
+
   function closeBrushMenus() {
     drawSizeMenu.classList.remove('open');
     eraseSizeMenu.classList.remove('open');
@@ -798,6 +896,7 @@
   }
 
   function handleToolTap(kind) {
+    setTextPanelOpen(false);
     const same = mode === kind;
     if (!same) {
       setMode(kind);
@@ -813,6 +912,21 @@
 
   drawBtn.addEventListener('click', () => handleToolTap('draw'));
   eraseBtn.addEventListener('click', () => handleToolTap('erase'));
+  textBtn.addEventListener('click', () => setTextPanelOpen(!textPanel.classList.contains('open')));
+  textInsertBtn.addEventListener('click', () => {
+    const value = textValue.value;
+    if (!value) return showToast('文字を入力してください');
+    const size = Math.max(4, Math.min(64, Number(textSize.value) || 14));
+    textSize.value = String(size);
+    const added = rasterizeTextIntoDots(value, textFont.value, size);
+    if (!added) return showToast('この設定では追加できるドットがありません');
+    showToast('文字を追加しました');
+  });
+  textValue.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); textInsertBtn.click(); }
+  });
+  textFont.addEventListener('change', saveStateSoon);
+  textSize.addEventListener('change', saveStateSoon);
 
   function bindBrushMenu(menu, kind) {
     menu.addEventListener('click', e => {
@@ -904,18 +1018,21 @@
 
   restoring=true;
   const hadSavedState = loadState();
+  if (!hadSavedState) applyDefaultHello();
   restoring=false;
   refreshBrushMenus();
+  recalcColumns();
+  renderAll();
+  saveStateSoon();
   document.fonts?.ready.then(() => {
     brailleDotXRatiosCache = null;
     recalcColumns();
-    if (!hadSavedState) { applyDefaultHello(); renderAll(); saveStateSoon(); }
-    else saveStateSoon();
+    renderAll();
+    saveStateSoon();
   }).catch(() => {
     recalcColumns();
-    if (!hadSavedState) { applyDefaultHello(); renderAll(); saveStateSoon(); }
+    renderAll();
   });
-  recalcColumns();
 })();
 </script>
 </body>

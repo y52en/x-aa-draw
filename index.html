@@ -281,30 +281,32 @@
       }
     };
 
+    const stroke = 3;
     const drawH = x => {
-      setRect(x, 0, 2, glyphH);
-      setRect(x + 6, 0, 2, glyphH);
-      setRect(x, 9, 8, 2);
+      setRect(x, 0, stroke, glyphH);
+      setRect(x + glyphW - stroke, 0, stroke, glyphH);
+      setRect(x, 8, glyphW, stroke);
     };
     const drawE = x => {
-      setRect(x, 0, 2, glyphH);
-      setRect(x, 0, 8, 2);
-      setRect(x, 9, 8, 2);
-      setRect(x, 18, 8, 2);
+      setRect(x, 0, stroke, glyphH);
+      setRect(x, 0, glyphW, stroke);
+      setRect(x, 8, glyphW, stroke);
+      setRect(x, glyphH - stroke, glyphW, stroke);
     };
     const drawL = x => {
-      setRect(x, 0, 2, glyphH);
-      setRect(x, 18, 8, 2);
+      setRect(x, 0, stroke, glyphH);
+      setRect(x, glyphH - stroke, glyphW, stroke);
     };
     const drawO = x => {
-      setRect(x + 2, 0, 4, 2);
-      setRect(x, 2, 2, 16);
-      setRect(x + 6, 2, 2, 16);
-      setRect(x + 2, 18, 4, 2);
-      setRect(x + 1, 1, 1, 2);
-      setRect(x + 6, 1, 1, 2);
-      setRect(x + 1, 17, 1, 2);
-      setRect(x + 6, 17, 1, 2);
+      // Three-dot stroke with stepped corners for a rounded O.
+      setRect(x + 2, 0, 4, 1);
+      setRect(x + 1, 1, 6, 1);
+      setRect(x, 2, glyphW, 1);
+      setRect(x, 3, stroke, glyphH - 6);
+      setRect(x + glyphW - stroke, 3, stroke, glyphH - 6);
+      setRect(x, glyphH - 3, glyphW, 1);
+      setRect(x + 1, glyphH - 2, 6, 1);
+      setRect(x + 2, glyphH - 1, 4, 1);
     };
 
     const xs = Array.from({length:5}, (_, i) => startX + i * (glyphW + gap));

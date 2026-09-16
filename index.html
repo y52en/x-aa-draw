@@ -42,6 +42,9 @@
 
     .draw-wrap { width:100%; background:var(--soft); border:1px solid var(--line); border-radius:14px; overflow:hidden; touch-action:none; }
     #drawCanvas { display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; }
+    .size-controls { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:10px; }
+    .size-controls button { width:44px; min-width:44px; padding:0; font-size:22px; line-height:1; font-weight:500; }
+    .size-label { min-width:72px; text-align:center; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
 
     .preview-heading { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
     .preview-heading strong { font-size:15px; }
@@ -124,6 +127,11 @@
       <div class="draw-wrap">
         <canvas id="drawCanvas" aria-label="Braille AA drawing canvas"></canvas>
       </div>
+      <div class="size-controls" aria-label="キャンバス行数">
+        <button id="rowMinus" type="button" aria-label="1行減らす">−</button>
+        <span id="rowCount" class="size-label">3 rows</span>
+        <button id="rowPlus" type="button" aria-label="1行増やす">＋</button>
+      </div>
     </section>
 
     <section class="section">
@@ -177,11 +185,14 @@
   const undoBtn = document.getElementById('undoBtn');
   const clearBtn = document.getElementById('clearBtn');
   const copyBtn = document.getElementById('copyBtn');
+  const rowMinus = document.getElementById('rowMinus');
+  const rowPlus = document.getElementById('rowPlus');
+  const rowCount = document.getElementById('rowCount');
   const toast = document.getElementById('toast');
 
   let mode = 'draw';
   let charCols = 1;
-  let charRows = 12;
+  let charRows = 3;
   let dots = new Uint8Array(2 * 4 * charRows);
   let drawing = false;
   let activePointer = null;
@@ -212,6 +223,26 @@
   function previewLineHeight() {
     const n = parseFloat(getComputedStyle(tweetText).lineHeight);
     return Number.isFinite(n) ? n : 20;
+  }
+
+  function brailleInkHeight() {
+    const style = getComputedStyle(tweetText);
+    const probe = document.createElement('canvas').getContext('2d');
+    probe.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const m = probe.measureText('⣿');
+    const ink = (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0);
+    return ink > 0 ? Math.min(previewLineHeight(), ink) : 15;
+  }
+
+  function canvasGeometry(cssWidth = canvas.parentElement.clientWidth) {
+    const advance = Math.max(1, measureBrailleAdvance());
+    const lineHeight = previewLineHeight();
+    const inkHeight = brailleInkHeight();
+    const scale = cssWidth / (charCols * advance);
+    const cellHeight = lineHeight * scale;
+    const inkCellHeight = inkHeight * scale;
+    const leading = Math.max(0, (cellHeight - inkCellHeight) / 2);
+    return { advance, lineHeight, inkHeight, scale, cellHeight, inkCellHeight, leading };
   }
 
   function contentWidthForTarget(width) {
@@ -246,7 +277,7 @@
       if (s.target && [...target.options].some(o => o.value === String(s.target))) target.value = String(s.target);
       if (s.limit && [...limitMode.options].some(o => o.value === String(s.limit))) limitMode.value = String(s.limit);
       const cols = Math.max(4, Number(s.cols) || 4);
-      const rows = Math.max(1, Math.min(40, Number(s.rows) || 12));
+      const rows = Math.max(1, Math.min(40, Number(s.rows) || 3));
       charCols = cols;
       charRows = rows;
       dots = new Uint8Array(dotCols() * dotRows());
@@ -330,10 +361,9 @@
 
   function renderCanvas() {
     const cssWidth = canvas.parentElement.clientWidth;
-    const advance = Math.max(1, measureBrailleAdvance());
-    const lineHeight = previewLineHeight();
-    // Key point: use the same character-cell proportions as the X preview.
-    const cssHeight = Math.max(120, cssWidth * ((charRows * lineHeight) / (charCols * advance)));
+    const g = canvasGeometry(cssWidth);
+    // One canvas character row is exactly one X preview line-height after uniform scaling.
+    const cssHeight = charRows * g.cellHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.style.height = `${cssHeight}px`;
     canvas.width = Math.round(cssWidth * dpr);
@@ -342,14 +372,20 @@
     ctx.clearRect(0, 0, cssWidth, cssHeight);
 
     const sx = cssWidth / dotCols();
-    const sy = cssHeight / dotRows();
-    const r = Math.max(1.1, Math.min(sx, sy) * 0.23);
+    const dotStepY = g.inkCellHeight / 4;
+    const r = Math.max(1.0, Math.min(sx, dotStepY) * 0.23);
     const dark = matchMedia('(prefers-color-scheme:dark)').matches;
-    ctx.fillStyle = dark ? '#2f3336' : '#cfd9de';
 
+    function dotCenterY(dotY) {
+      const cy = Math.floor(dotY / 4);
+      const within = dotY % 4;
+      return cy * g.cellHeight + g.leading + (within + .5) * dotStepY;
+    }
+
+    ctx.fillStyle = dark ? '#2f3336' : '#cfd9de';
     for (let y = 0; y < dotRows(); y++) {
       for (let x = 0; x < dotCols(); x++) {
-        const px = (x + .5) * sx, py = (y + .5) * sy;
+        const px = (x + .5) * sx, py = dotCenterY(y);
         ctx.beginPath(); ctx.arc(px, py, Math.max(.72, r * .46), 0, Math.PI * 2); ctx.fill();
       }
     }
@@ -358,7 +394,7 @@
     for (let y = 0; y < dotRows(); y++) {
       for (let x = 0; x < dotCols(); x++) {
         if (!dots[idx(x, y)]) continue;
-        const px = (x + .5) * sx, py = (y + .5) * sy;
+        const px = (x + .5) * sx, py = dotCenterY(y);
         ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
       }
     }
@@ -372,6 +408,9 @@
     counter.textContent = `${weight.toLocaleString()} / ${limit.toLocaleString()}`;
     counter.classList.toggle('over', weight > limit);
     gridMeta.textContent = `${charCols} chars × ${charRows} rows`;
+    rowCount.textContent = `${charRows} rows`;
+    rowMinus.disabled = charRows <= 1;
+    rowPlus.disabled = charRows >= 40;
     requestAnimationFrame(updatePreviewScale);
   }
 
@@ -380,7 +419,13 @@
   function canvasPoint(event) {
     const rect = canvas.getBoundingClientRect();
     const x = Math.max(0, Math.min(dotCols() - 1, Math.floor((event.clientX - rect.left) / rect.width * dotCols())));
-    const y = Math.max(0, Math.min(dotRows() - 1, Math.floor((event.clientY - rect.top) / rect.height * dotRows())));
+    const g = canvasGeometry(rect.width);
+    const localY = Math.max(0, Math.min(rect.height - .001, event.clientY - rect.top));
+    const charRow = Math.max(0, Math.min(charRows - 1, Math.floor(localY / g.cellHeight)));
+    const withinCell = localY - charRow * g.cellHeight;
+    const dotStepY = g.inkCellHeight / 4;
+    const dotInRow = Math.max(0, Math.min(3, Math.round((withinCell - g.leading) / dotStepY - .5)));
+    const y = charRow * 4 + dotInRow;
     return {x,y};
   }
 
@@ -441,6 +486,15 @@
   clearBtn.addEventListener('click', () => {
     if (!dots.some(Boolean)) return;
     pushUndo(); dots.fill(0); renderAll(); saveStateSoon();
+  });
+
+  rowMinus.addEventListener('click', () => {
+    if (charRows <= 1) return;
+    resizeGrid(charCols, charRows - 1, true);
+  });
+  rowPlus.addEventListener('click', () => {
+    if (charRows >= 40) return;
+    resizeGrid(charCols, charRows + 1, true);
   });
 
   copyBtn.addEventListener('click', async () => {
